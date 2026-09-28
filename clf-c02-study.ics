@@ -1,0 +1,546 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//CLF-C02 Roadmap//EN
+CALSCALE:GREGORIAN
+X-WR-CALNAME:AWS CLF-C02 Study
+X-WR-TIMEZONE:America/Toronto
+BEGIN:VEVENT
+UID:35919e91-c19e-5d2a-90fc-0f443628473b@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20260928T080000
+DTEND;TZID=America/Toronto:20260928T090000
+SUMMARY:📝 AWS: Read the exam guide\, set up Skill Builder
+DESCRIPTION:Skim the four domains and question types. Start Cloud Practitioner Essentials\, Module 1.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Read the exam guide\, set up Skill Builder
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:7f3bd51f-5b49-5c80-80ba-78a9f6c84f7d@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20260929T080000
+DTEND;TZID=America/Toronto:20260929T090000
+SUMMARY:📝 AWS: Why cloud
+DESCRIPTION:Six advantages of cloud\, CapEx vs OpEx\, economies of scale\, deployment models (cloud\, hybrid\, on-premises).
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Why cloud
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:688e79e7-6d09-5803-9ce9-b59bb56283f6@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20260930T080000
+DTEND;TZID=America/Toronto:20260930T090000
+SUMMARY:📝 AWS: Global infrastructure
+DESCRIPTION:Regions\, Availability Zones\, edge locations\, Local Zones\, Wavelength\, Outposts. How to choose a region.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Global infrastructure
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2af92e0f-ad15-57a4-b276-ef4e8dc48774@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261001T080000
+DTEND;TZID=America/Toronto:20261001T090000
+SUMMARY:📝 AWS: Compute: EC2
+DESCRIPTION:Instance families and purchase options: On-Demand\, Reserved\, Savings Plans\, Spot\, Dedicated Hosts.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Compute: EC2
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:4fa264f8-daba-5418-bdf6-e19e2db38285@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261002T080000
+DTEND;TZID=America/Toronto:20261002T090000
+SUMMARY:📝 AWS: Scaling & serverless
+DESCRIPTION:Auto Scaling\, ELB (ALB/NLB)\, Lambda\, ECS\, EKS\, Fargate\, Elastic Beanstalk\, Lightsail.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Scaling & serverless
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:f1852496-b467-5a90-a720-7634cccbde8c@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261003T080000
+DTEND;TZID=America/Toronto:20261003T090000
+SUMMARY:📝 AWS: Storage
+DESCRIPTION:S3 and its storage classes\, Glacier tiers\, EBS\, EFS\, FSx\, instance store\, Storage Gateway\, Snow family. Make a free-tier account and create an S3 bucket.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Storage
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:893dc888-1429-5415-bd6f-38ada003fe31@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261004T080000
+DTEND;TZID=America/Toronto:20261004T090000
+SUMMARY:📝 AWS: Review
+DESCRIPTION:30 minutes of flashcards on everything from this week.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Review
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:da7923e8-b40e-5d1e-92cf-6250f3dfd335@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261005T080000
+DTEND;TZID=America/Toronto:20261005T090000
+SUMMARY:📝 AWS: Networking
+DESCRIPTION:VPC\, public and private subnets\, internet gateway\, NAT gateway\, security groups vs NACLs.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Networking
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:6ddc05ee-05f8-5b4f-a38d-22ec82f0447e@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261006T080000
+DTEND;TZID=America/Toronto:20261006T090000
+SUMMARY:📝 AWS: Connectivity & DNS
+DESCRIPTION:Route 53\, CloudFront\, Global Accelerator\, Direct Connect\, Site-to-Site VPN\, Transit Gateway.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Connectivity & DNS
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:d1475fa5-e8f2-5718-b28c-cf79e75a4dfd@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261007T080000
+DTEND;TZID=America/Toronto:20261007T090000
+SUMMARY:📝 AWS: Databases
+DESCRIPTION:RDS\, Aurora\, DynamoDB\, ElastiCache\, Redshift\, DocumentDB\, Neptune\, DMS.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Databases
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:f473f7cd-c711-52e5-bff5-af3b92de3b5d@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261008T080000
+DTEND;TZID=America/Toronto:20261008T090000
+SUMMARY:📝 AWS: Analytics\, ML & integration
+DESCRIPTION:Athena\, Glue\, Kinesis\, EMR\, QuickSight · SageMaker\, Bedrock\, Rekognition\, Comprehend\, Amazon Q · SQS\, SNS\, EventBridge\, Step Functions.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Analytics\, ML & integration
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:b856062f-be71-56ca-80dd-96ce26dc9ff0@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261009T080000
+DTEND;TZID=America/Toronto:20261009T090000
+SUMMARY:📝 AWS: Management & dev tools
+DESCRIPTION:CloudWatch\, CloudTrail\, Config\, Systems Manager\, CloudFormation\, CDK\, Health Dashboard\, CodeBuild/CodeDeploy/CodePipeline.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Management & dev tools
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:4753185e-bf2d-5749-b593-05e775b61b58@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261010T080000
+DTEND;TZID=America/Toronto:20261010T090000
+SUMMARY:📝 AWS: Migration & finish the course
+DESCRIPTION:The 7 Rs of migration\, Cloud Adoption Framework perspectives\, Migration Hub. Finish Essentials.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Migration & finish the course
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:69a21af6-88cd-5dd3-a6b7-b7756494465d@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261011T080000
+DTEND;TZID=America/Toronto:20261011T090000
+SUMMARY:📝 AWS: Review
+DESCRIPTION:Update flashcards for any services that blur together.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Review
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:fbd44bfb-0e20-514b-bfd2-f3f2cb505c76@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261012T080000
+DTEND;TZID=America/Toronto:20261012T090000
+SUMMARY:📝 AWS: Shared responsibility model
+DESCRIPTION:Who patches what on EC2 vs RDS vs Lambda. Light day\, since it's Thanksgiving.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Shared responsibility model
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:dff75639-7629-599a-b274-c3e50af12bfd@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261013T080000
+DTEND;TZID=America/Toronto:20261013T090000
+SUMMARY:📝 AWS: IAM & accounts
+DESCRIPTION:Users\, groups\, roles\, policies\, root user best practices\, MFA\, least privilege\, IAM Identity Center\, Organizations and SCPs.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: IAM & accounts
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:664c5a1d-6dda-5403-8cfb-207f9d7d148d@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261014T080000
+DTEND;TZID=America/Toronto:20261014T090000
+SUMMARY:📝 AWS: Threat detection & protection
+DESCRIPTION:GuardDuty\, Inspector\, Macie\, Detective\, Security Hub · Shield Standard and Advanced\, WAF\, Firewall Manager.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Threat detection & protection
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:16e9678d-594b-5df1-b5f6-2aaa2b685e37@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261015T080000
+DTEND;TZID=America/Toronto:20261015T090000
+SUMMARY:📝 AWS: Data protection
+DESCRIPTION:KMS\, CloudHSM\, Secrets Manager\, Parameter Store\, ACM. Encryption at rest vs in transit.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Data protection
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:9d6b2cb7-1ef7-5684-b1df-0d5dd64f2d7f@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261016T080000
+DTEND;TZID=America/Toronto:20261016T090000
+SUMMARY:📝 AWS: Compliance & audit
+DESCRIPTION:AWS Artifact\, compliance programs\, Audit Manager\, using CloudTrail and Config for audits.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Compliance & audit
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:337f7510-5ff9-5b2b-8807-bb406c9fbd26@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261017T080000
+DTEND;TZID=America/Toronto:20261017T090000
+SUMMARY:📝 AWS: Security quiz
+DESCRIPTION:Do 30 security-only questions and write down every service you mixed up.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Security quiz
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:3b76b6c0-3757-5b5a-a644-7c02ff80001d@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261018T080000
+DTEND;TZID=America/Toronto:20261018T090000
+SUMMARY:📝 AWS: Rest
+DESCRIPTION:Flashcards only.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Rest
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:6bfc2aad-2c82-5867-8fe9-9ef1984ce5b8@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261019T080000
+DTEND;TZID=America/Toronto:20261019T090000
+SUMMARY:📝 AWS: Pricing basics
+DESCRIPTION:Pay-as-you-go\, save when you commit\, pay less as you use more. Free tier types (always free\, 12-month\, trials). Data transfer costs.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Pricing basics
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:039d7af3-5712-5e1e-ad1a-6bd62163148e@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261020T080000
+DTEND;TZID=America/Toronto:20261020T090000
+SUMMARY:📝 AWS: Cost tools
+DESCRIPTION:Pricing Calculator\, Cost Explorer\, Budgets\, Cost and Usage Report\, Cost Anomaly Detection\, cost allocation tags\, consolidated billing.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Cost tools
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:9d5b58fb-c1eb-5660-87c8-e99a6f9fd1bd@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261021T080000
+DTEND;TZID=America/Toronto:20261021T090000
+SUMMARY:📝 AWS: Support plans
+DESCRIPTION:Basic\, Developer\, Business\, Enterprise On-Ramp and Enterprise: response times\, TAM\, Trusted Advisor checks. Also Marketplace\, the Partner Network and re:Post.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Support plans
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:fbba6f70-3900-5a73-ad89-b23902230843@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261022T080000
+DTEND;TZID=America/Toronto:20261022T090000
+SUMMARY:📝 AWS: Well-Architected Framework
+DESCRIPTION:The six pillars and their design principles\, plus the Well-Architected Tool.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Well-Architected Framework
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:b4c9d97f-23d0-5f50-9d09-3aa8817d1866@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261023T080000
+DTEND;TZID=America/Toronto:20261023T090000
+SUMMARY:📝 AWS: Light review
+DESCRIPTION:Go through the mix-ups table below. Sleep early.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Light review
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ebd2923c-db8f-5b14-bca3-6dd093b53c08@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261024T090000
+DTEND;TZID=America/Toronto:20261024T104000
+SUMMARY:📝 AWS: Practice exam #1
+DESCRIPTION:Timed: 65 questions in 90 minutes. This is your baseline\, so the score doesn't matter.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Practice exam #1
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:7b707b45-5ad8-5e3b-8dd4-fd6680e928c1@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261025T080000
+DTEND;TZID=America/Toronto:20261025T090000
+SUMMARY:📝 AWS: Review exam #1
+DESCRIPTION:Go through every question\, including the ones you got right\, and list your three weakest topics.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Review exam #1
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:8d30bc36-2058-5f38-a46f-f56ebfbcb146@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261026T080000
+DTEND;TZID=America/Toronto:20261026T090000
+SUMMARY:📝 AWS: Fix your weakest topic
+DESCRIPTION:Re-study the #1 gap from exam #1.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Fix your weakest topic
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:0b16447d-e95e-564c-aa6b-3e761b22fd5a@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261027T090000
+DTEND;TZID=America/Toronto:20261027T104000
+SUMMARY:📝 AWS: Practice exam #2
+DESCRIPTION:Timed.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Practice exam #2
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ab55cc7b-4658-53cd-a909-8ac5da2eb58a@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261028T080000
+DTEND;TZID=America/Toronto:20261028T090000
+SUMMARY:📝 AWS: Review exam #2
+DESCRIPTION:Add every miss to your cheat sheet.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Review exam #2
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:5b676845-4f64-55cf-91bb-da3d9c5f897a@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261029T090000
+DTEND;TZID=America/Toronto:20261029T104000
+SUMMARY:📝 AWS: Practice exam #3
+DESCRIPTION:Timed.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Practice exam #3
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:1dea42db-97d1-5034-9175-233d27744945@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261030T080000
+DTEND;TZID=America/Toronto:20261030T090000
+SUMMARY:📝 AWS: Review exam #3
+DESCRIPTION:Re-study whichever domain is still below 75%.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Review exam #3
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:71c63f0f-cb8d-51f1-a56a-60d63a4e9499@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261031T090000
+DTEND;TZID=America/Toronto:20261031T104000
+SUMMARY:📝 AWS: Practice exam #4 at 9:00 AM
+DESCRIPTION:Match real exam conditions: morning\, phone away\, no breaks.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Practice exam #4 at 9:00 AM
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:db3eedad-fdc3-5ba2-9166-d01dc52ae336@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261101T090000
+DTEND;TZID=America/Toronto:20261101T104000
+SUMMARY:📝 AWS: Review exam #4 + checkpoint
+DESCRIPTION:80% or higher on two of your last three exams means you're on track.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Review exam #4 + checkpoint
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:5acb424b-57a0-5f82-bac8-f6d1e7bea9a7@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261102T080000
+DTEND;TZID=America/Toronto:20261102T090000
+SUMMARY:📝 AWS: Official AWS practice question set
+DESCRIPTION:On Skill Builder. It's the closest match to how AWS words questions.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Official AWS practice question set
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:aac41300-0530-567f-885c-4c139448bd3f@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261103T090000
+DTEND;TZID=America/Toronto:20261103T104000
+SUMMARY:📝 AWS: Practice exam #5
+DESCRIPTION:Then review it.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Practice exam #5
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:867877f4-e6e3-5b3c-8b47-bde51498d041@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261104T080000
+DTEND;TZID=America/Toronto:20261104T090000
+SUMMARY:📝 AWS: Cheat sheet day
+DESCRIPTION:Only the mix-ups table and your own list of misses.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Cheat sheet day
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:b2d72477-584f-56d1-8bfa-eda570226d57@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261105T090000
+DTEND;TZID=America/Toronto:20261105T104000
+SUMMARY:📝 AWS: Practice exam #6 + go/no-go
+DESCRIPTION:Last full exam. If you're under 70%\, reschedule today while there's still more than 24 hours.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Practice exam #6 + go/no-go
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:715eef4d-c9e8-5bd8-ac2e-46a251df6cfd@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261106T080000
+DTEND;TZID=America/Toronto:20261106T090000
+SUMMARY:📝 AWS: Rest
+DESCRIPTION:A 30-minute skim at most. Check your ID\, plan the route to BITTS\, sleep early.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Study: Rest
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:7ac41426-640a-5b80-8be9-7758339e835d@clf-roadmap
+DTSTAMP:20260928T120000Z
+DTSTART;TZID=America/Toronto:20261107T090000
+DTEND;TZID=America/Toronto:20261107T104000
+SUMMARY:🎯 AWS: Exam: 9:00 AM
+DESCRIPTION:Arrive by 8:30. You've got this.
+LOCATION:BITTS Testing Services Inc - North York
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Exam tomorrow 9 AM - check ID
+TRIGGER:-PT15H
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Leave for BITTS - arrive by 8:30
+TRIGGER:-PT90M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

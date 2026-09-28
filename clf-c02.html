@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CLF-C02 Flight Plan — Raghav Jha</title>
+<meta name="description" content="A 41-day study run for the AWS Certified Cloud Practitioner (CLF-C02) exam: daily plan, domain drills, timed mock exams, flashcards and mix-ups.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#04060b">
+<link rel="stylesheet" href="/assets/clf-c02.css">
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div id="app">
+  <header class="bar" role="status" aria-live="polite">
+    <div class="brand">CLF-C02 Flight Plan<small>AWS Cloud Practitioner</small></div>
+    <div class="stat">T-minus<b id="s-days">—</b></div>
+    <div class="stat">Plan<b id="s-plan">0/41</b></div>
+    <div class="stat">Drill acc<b id="s-acc">—</b></div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab on" data-tab="today">Today</button>
+    <button class="tab" data-tab="plan">Plan</button>
+    <button class="tab" data-tab="drill">Drill</button>
+    <button class="tab" data-tab="mock">Mock exam</button>
+    <button class="tab" data-tab="cards">Cards</button>
+    <button class="tab" data-tab="mix">Mix-ups</button>
+  </nav>
+
+  <!-- TODAY -->
+  <section class="screen on" id="scr-today">
+    <div class="eyebrow" id="today-eyebrow">Today</div>
+    <h1 id="today-title">—</h1>
+    <p class="lead" id="today-desc"></p>
+    <div class="actions" id="today-actions"></div>
+
+    <h3 class="sub">Readiness by domain</h3>
+    <div class="domains" id="readiness"></div>
+    <p class="note">Built from every drill and mock answer on this device. The exam weights are in brackets; aim for 80%+ everywhere before Nov 5.</p>
+
+    <h3 class="sub">Mock exam history</h3>
+    <div id="mock-history" class="history"></div>
+
+    <h3 class="sub">Exam day</h3>
+    <ul class="log" id="exam-log"></ul>
+    <div class="actions"><a class="btn ghost" href="/clf-c02-study.ics" download>Add the plan to your calendar (.ics)</a></div>
+  </section>
+
+  <!-- PLAN -->
+  <section class="screen" id="scr-plan">
+    <div class="eyebrow">41 days · 4 domains · 6 mock exams</div>
+    <h2>The flight plan</h2>
+    <p class="lead">Tick a day off when it's done. Days with a drill button jump straight to questions on that day's topics.</p>
+    <div id="plan-list"></div>
+  </section>
+
+  <!-- DRILL -->
+  <section class="screen" id="scr-drill">
+    <div id="drill-setup">
+      <div class="eyebrow">Untimed · instant feedback</div>
+      <h2>Drill</h2>
+      <p class="lead">Ten questions at a time, with the reasoning after each one. Missed questions go into a review pile until you get them right.</p>
+      <div class="picker" id="drill-picker"></div>
+    </div>
+    <div id="drill-play" hidden>
+      <div class="progress"><i id="drill-prog"></i></div>
+      <div class="card" id="drill-card"></div>
+    </div>
+    <div id="drill-done" hidden></div>
+  </section>
+
+  <!-- MOCK -->
+  <section class="screen" id="scr-mock">
+    <div id="mock-setup">
+      <div class="eyebrow">65 questions · 90 minutes · weighted like the real thing</div>
+      <h2>Mock exam</h2>
+      <p class="lead">No feedback until you submit. Flag questions to come back to. The real exam has 50 scored and 15 unscored questions and needs 700/1000 to pass; treat 75%+ here as a pass and 80%+ as comfortable.</p>
+      <div class="actions"><button class="btn" id="mock-start">Start mock exam</button><button class="btn ghost" id="mock-resume" hidden>Resume exam in progress</button></div>
+    </div>
+    <div id="mock-play" hidden>
+      <div class="mockbar">
+        <span>Q <b id="mock-n">1</b>/<span id="mock-total">65</span></span>
+        <span class="timer" id="mock-timer">90:00</span>
+        <button class="btn ghost sm" id="mock-flag">Flag</button>
+      </div>
+      <div class="card" id="mock-card"></div>
+      <div class="actions">
+        <button class="btn ghost" id="mock-prev">Back</button>
+        <button class="btn" id="mock-next">Next</button>
+        <button class="btn ghost" id="mock-submit">Submit exam</button>
+      </div>
+      <div class="grid" id="mock-grid" aria-label="Question navigator"></div>
+    </div>
+    <div id="mock-done" hidden></div>
+  </section>
+
+  <!-- CARDS -->
+  <section class="screen" id="scr-cards">
+    <div class="eyebrow">Service recognition</div>
+    <h2>Flashcards</h2>
+    <p class="lead">Most CLF-C02 questions are "which service does X?". Tap the card to flip it.</p>
+    <div class="filters" id="card-filters"></div>
+    <button class="flash-card" id="flash" aria-live="polite"></button>
+    <div class="actions">
+      <button class="btn ghost" id="card-again">Again</button>
+      <button class="btn" id="card-got">Got it</button>
+      <span class="note" id="card-count"></span>
+    </div>
+  </section>
+
+  <!-- MIXUPS -->
+  <section class="screen" id="scr-mix">
+    <div class="eyebrow">Cheat sheet</div>
+    <h2>Mix-ups</h2>
+    <p class="lead">The pairs AWS writes distractors from. If a question names one, check it isn't asking about the other.</p>
+    <div class="mix" id="mix-table"></div>
+  </section>
+
+  <div class="foot">Personal study tool · progress stays in this browser · <a href="/">raghavjha.com</a></div>
+</div>
+
+<script src="/assets/clf-c02-data.js" defer></script>
+<script src="/assets/clf-c02.js" defer></script>
+</body>
+</html>
