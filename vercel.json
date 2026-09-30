@@ -18,6 +18,10 @@
     {
       "source": "/applications",
       "destination": "/api/applications"
+    },
+    {
+      "source": "/vault",
+      "destination": "/api/vault"
     }
   ],
   "headers": [
@@ -59,7 +63,7 @@
       ]
     },
     {
-      "source": "/((?!tailor|applications).*)",
+      "source": "/((?!tailor|applications|vault).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -111,6 +115,9 @@
   "functions": {
     "api/tailor.js": {
       "maxDuration": 300
+    },
+    "api/vault.js": {
+      "maxDuration": 60
     }
   }
 }
