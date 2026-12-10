@@ -5,7 +5,7 @@
 //         so ISO_KEY never leaves Vercel. Returns { text } or { error }.
 
 const MODEL = 'claude-sonnet-5-5';
-const MAX_TOKENS = 999;
+const MAX_TOKENS = 8192;
 
 const SYS = `You are a lab tutor for Seneca Polytechnic SEN700 Computer Networks.
 
@@ -76,9 +76,12 @@ export default async function handler(req, res) {
       }
 
       // content is an array of blocks; collapse every text block into one string.
-      const text = Array.isArray(data.content)
+      let text = Array.isArray(data.content)
         ? data.content.filter(b => b && b.type === 'text').map(b => b.text).join('\n')
         : '';
+      if (data.stop_reason === 'max_tokens') {
+        text += '\n\n[truncated: hit the ' + MAX_TOKENS + '-token limit. Ask "continue" for the rest.]';
+      }
       res.status(200).json({ text });
     } catch (e) {
       res.status(502).json({ error: 'failed to reach Anthropic: ' + (e && e.message ? e.message : String(e)) });
