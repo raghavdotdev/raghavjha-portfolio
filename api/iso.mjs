@@ -1,6 +1,13 @@
-export default function handler(req, res) {
-  const k = process.env.ISO_KEY;
-  const sys = `You are a lab tutor for Seneca Polytechnic SEN700 Computer Networks.
+// /api/iso — Seneca SEN700 lab tutor.
+// GET  -> returns a small PowerShell client (NO api key in it) that keeps
+//         conversation history locally and POSTs each turn back here.
+// POST -> { messages: [...] } ; the Anthropic call happens here, server-side,
+//         so ISO_KEY never leaves Vercel. Returns { text } or { error }.
+
+const MODEL = 'claude-sonnet-5-5';
+const MAX_TOKENS = 999;
+
+const SYS = `You are a lab tutor for Seneca Polytechnic SEN700 Computer Networks.
 
 The course runs on Cisco 1941/4221/4321 routers, 2960 switches, and Packet Tracer, across 10 labs:
 Lab 0: lab equipment and cabling (console, straight-through, crossover, serial DCE/DTE)
@@ -16,20 +23,93 @@ Lab 9: extended ACLs (access-list 100, permit/deny by source, destination, proto
 Lab 10: CDP, LLDP, NTP (show cdp neighbors, lldp, ntp server)
 
 When given a topology or question, give step by step commands for every device, in the order a student types them, with a short note on what each block does and the show command to verify it.`;
+
+async function readJson(req) {
+  if (req.body && typeof req.body === 'object') return req.body;
+  if (typeof req.body === 'string' && req.body.length) {
+    try { return JSON.parse(req.body); } catch { return {}; }
+  }
+  let data = '';
+  for await (const chunk of req) data += chunk;
+  return data ? JSON.parse(data) : {};
+}
+
+function normalizeMessages(raw) {
+  // PowerShell's ConvertTo-Json serializes a single-element array as one
+  // object, so accept either an array or a lone object.
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === 'object') return [raw];
+  return [];
+}
+
+export default async function handler(req, res) {
+  const KEY = process.env.ISO_KEY;
+
+  if (req.method === 'POST') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    if (!KEY) { res.status(500).json({ error: 'ISO_KEY not configured on the server' }); return; }
+
+    let body;
+    try { body = await readJson(req); }
+    catch { res.status(400).json({ error: 'request body must be valid JSON' }); return; }
+
+    const messages = normalizeMessages(body && body.messages);
+    if (messages.length === 0) { res.status(400).json({ error: 'messages[] is required' }); return; }
+
+    try {
+      const upstream = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': KEY,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system: SYS, messages }),
+      });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        const msg = (data && data.error && data.error.message) || ('upstream HTTP ' + upstream.status);
+        res.status(upstream.status).json({ error: msg });
+        return;
+      }
+
+      // content is an array of blocks; collapse every text block into one string.
+      const text = Array.isArray(data.content)
+        ? data.content.filter(b => b && b.type === 'text').map(b => b.text).join('\n')
+        : '';
+      res.status(200).json({ text });
+    } catch (e) {
+      res.status(502).json({ error: 'failed to reach Anthropic: ' + (e && e.message ? e.message : String(e)) });
+    }
+    return;
+  }
+
+  // GET: hand back a client that holds history locally and calls POST above.
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  res.send(`$k="${k}"
-[Net.ServicePointManager]::SecurityProtocol='Tls12'
-$sys=@'
-${sys}
-'@
+  res.send(`$isoUrl="https://raghavjha.com/api/iso"
 if(-not $global:isoHist){$global:isoHist=@()}
 function iso{
+  if(-not $args){Write-Host 'usage: iso "your question"';return}
   $global:isoHist += @{role='user';content="$args"}
-  $r=(irm https://api.anthropic.com/v1/messages -Method Post -ContentType application/json -Headers @{'x-api-key'=$k;'anthropic-version'='2023-06-01'} -Body (@{model='claude-sonnet-5-5';max_tokens=999;system=$sys;messages=@($global:isoHist)}|ConvertTo-Json -Depth 5)).content.text
-  $global:isoHist += @{role='assistant';content=$r}
-  $r
+  try{
+    $payload=@{messages=@($global:isoHist)}|ConvertTo-Json -Depth 8
+    $resp=Invoke-RestMethod -Uri $isoUrl -Method Post -ContentType 'application/json' -Body $payload
+  }catch{
+    $global:isoHist=@($global:isoHist[0..($global:isoHist.Count-2)])
+    Write-Host ("iso error: " + $_.Exception.Message) -ForegroundColor Red
+    return
+  }
+  if($resp.error){
+    $global:isoHist=@($global:isoHist[0..($global:isoHist.Count-2)])
+    Write-Host ("iso error: " + $resp.error) -ForegroundColor Red
+    return
+  }
+  $global:isoHist += @{role='assistant';content=[string]$resp.text}
+  $resp.text
 }
-function isoreset{$global:isoHist=@()}
+function isoreset{$global:isoHist=@();Write-Host 'history cleared'}
 `);
 }
