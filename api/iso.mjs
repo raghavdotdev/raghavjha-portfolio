@@ -31,3 +31,5 @@ function iso{
   $r
 }
 function isoreset{$global:isoHist=@()}
+`);
+}
