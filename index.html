@@ -205,11 +205,13 @@
       <li class="work-row reveal">
         <span class="work-year">2024</span>
         <div class="work-body">
-          <h3>Interactive livestream platform</h3>
-          <p>Real-time RTSP livestreaming with draggable, resizable broadcast overlays — React and
-          Flask, React-RND for the overlay layer, MongoDB behind a CRUD API. Live video and a
-          mutable UI on top of it, staying in sync.</p>
-          <ul class="tags"><li>RTSP</li><li>React</li><li>Flask</li><li>MongoDB</li></ul>
+          <h3><a class="work-link" href="https://github.com/raghavdotdev/Interactive-Livestream-Platform-with-Customizable-Overlays" target="_blank" rel="noopener">Interactive livestream platform</a></h3>
+          <p>A live video player with text and image overlays you can drag and resize while the
+          stream keeps playing. The player is React with hls.js, React-RND handles the overlay
+          layer, and a Flask API saves every overlay's position and size to MongoDB so the layout
+          survives a reload.
+          <a class="work-link" href="https://github.com/raghavdotdev/Interactive-Livestream-Platform-with-Customizable-Overlays" target="_blank" rel="noopener">Source →</a></p>
+          <ul class="tags"><li>HLS</li><li>React</li><li>Flask</li><li>MongoDB</li></ul>
         </div>
         <span class="work-org">Personal</span>
       </li>
@@ -218,10 +220,11 @@
         <span class="work-year">2024</span>
         <div class="work-body">
           <h3>CloakScan</h3>
-          <p>A privacy Chrome extension that detects and blocks third-party trackers, measured at a
-          95% data-leak prevention rate. Reading what a page tries to exfiltrate before it gets the
-          chance — the same instinct as the security work, pointed at the browser.</p>
-          <ul class="tags"><li>Chrome extension</li><li>Privacy</li><li>Tracker blocking</li></ul>
+          <p>A Chrome extension that checks the links on a page before you click them. A Node
+          backend loads the page in headless Chromium, pulls every link, and runs each one through
+          Google Safe Browsing and VirusTotal. Downloadable files get scanned too. The same instinct
+          as the security work, pointed at the browser.</p>
+          <ul class="tags"><li>Chrome extension</li><li>Puppeteer</li><li>Safe Browsing</li><li>VirusTotal</li></ul>
         </div>
         <span class="work-org">Personal</span>
       </li>
@@ -274,8 +277,8 @@
 
       <p>The things I've shipped outside work tend to be the ones that taught me most. A ticketing
       platform that took real money from a thousand-odd real people. A livestream tool with a UI you can
-      drag around while the video keeps playing. A Chrome extension that blocks 95% of the trackers
-      trying to read the page you're on.</p>
+      drag around while the video keeps playing. A Chrome extension that checks every link on a
+      page for malware before you click it.</p>
 
       <p>I grew up in Himmatnagar, Gujarat, and moved to Toronto in 2023. I'm graduating in April 2027
       and looking for teams working on security, fintech infrastructure, or anything with firmware in
