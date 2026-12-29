@@ -1,0 +1,21 @@
+import { fail, handler, requireSource } from "@/lib/api";
+import { hasStorage } from "@/lib/env";
+import { resolve } from "@/lib/providers";
+import { removePrefix } from "@/lib/storage";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+export const GET = handler(async (_: Request, { params }: Ctx) => {
+  const { source } = await requireSource((await params).id);
+  try { return Response.json(await resolve(source), { headers: { "Cache-Control": "private, no-store" } }); }
+  catch (e) { return fail(409, (e as Error).message); }
+});
+
+export const DELETE = handler(async (_: Request, { params }: Ctx) => {
+  const { db, source } = await requireSource((await params).id);
+  if (!source.room_id) return fail(403, "Library films cannot be removed.");
+  const { error } = await db.from("media_sources").delete().eq("id", source.id);
+  if (error) return fail(400, error.message);
+  if (source.provider === "storage" && hasStorage()) await removePrefix(`rooms/${source.room_id}/${source.id}/`);
+  return Response.json({ ok: true });
+});

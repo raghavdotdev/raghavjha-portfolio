@@ -1,0 +1,27 @@
+{
+  "duration": 60,
+  "renditions": [
+    {
+      "height": 240,
+      "kbps": 254
+    },
+    {
+      "height": 360,
+      "kbps": 444
+    },
+    {
+      "height": 480,
+      "kbps": 814
+    },
+    {
+      "height": 720,
+      "kbps": 1664
+    },
+    {
+      "height": 1080,
+      "kbps": 3264
+    }
+  ],
+  "subtitles": [],
+  "master": "master.m3u8"
+}

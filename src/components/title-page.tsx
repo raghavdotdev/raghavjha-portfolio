@@ -1,0 +1,71 @@
+"use client";
+import { Clapperboard, Play, Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { useData } from "@/lib/data-usage";
+import { runtime } from "@/lib/format";
+import type { CatalogDetail, WatchProvider } from "@/lib/types";
+import { backdrop, NoCatalogue, poster, useTmdb, WatchlistButton } from "./cards";
+import { useRoom } from "./room-provider";
+import { useBase, useFeatures } from "./shell";
+import { Button, Dialog } from "./ui";
+import { btn } from "./ui-classes";
+
+const VERB = { stream: "Stream", free: "Free", rent: "Rent", buy: "Buy" };
+export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
+  const { tmdb } = useFeatures();
+  const { sources } = useRoom();
+  const base = useBase();
+  const low = useData().lowData;
+  const { data: d, error, retry } = useTmdb<CatalogDetail>(tmdb ? `detail?type=${type}&id=${encodeURIComponent(id)}` : null);
+  const [trailer, setTrailer] = useState(false);
+  if (!tmdb) return <div className="pt-10"><NoCatalogue /></div>;
+  if (error) return <div className="grid min-h-[60dvh] place-items-center text-center"><div><p className="mb-4 text-lg text-ash">{error}</p><Button tone="quiet" onClick={retry}>Try again</Button></div></div>;
+  if (!d) return <div className="pt-10" role="status" aria-label="Loading"><div className="skeleton h-[45dvh] rounded-3xl" /><div className="skeleton mt-6 h-12 w-1/2 rounded-xl" /></div>;
+  const playable = sources.find((s) => s.tmdb_id === d.tmdb_id && s.media_type === d.media_type && s.status === "ready");
+  const both = d.providers.US.filter((p) => p.type === "stream" && d.providers.IN.some((q) => q.name === p.name && q.type === "stream"));
+  return (
+    <article>
+      <div className="relative -mx-4 -mt-20 min-h-[56dvh] overflow-hidden bg-plum sm:-mx-8">
+        {d.backdrop && <div className="absolute inset-0 bg-cover bg-top opacity-75" style={{ backgroundImage: `url(${backdrop(d.backdrop, low)})` }} />}
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-ink/20" />
+        <div className="relative flex min-h-[56dvh] items-end gap-7 px-4 pb-6 pt-28 sm:px-8">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {d.poster && <img src={poster(d.poster, low)} alt="" className="hidden w-44 rounded-2xl shadow-2xl sm:block" />}
+          <div><h1 className="max-w-3xl text-5xl leading-none sm:text-6xl">{d.title}</h1>{d.tagline && <p className="mt-3 text-lg italic text-blush/85">{d.tagline}</p>}
+            <p className="mt-4 text-ash">{[d.year, runtime((d.runtime ?? 0) * 60), d.genres.slice(0, 3).join(", "), d.rating && `${d.rating.toFixed(1)} on TMDB`].filter(Boolean).join("  ·  ")}</p></div>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+        <div>
+          <div className="flex flex-wrap gap-3">
+            {playable && <Link href={`${base}/film/${playable.id}`} className={btn("primary", "px-7")}><Play size={18} fill="currentColor" />Ready to play</Link>}
+            <WatchlistButton item={d} />
+            {d.trailer && <Button tone="quiet" onClick={() => setTrailer(true)}><Clapperboard size={18} />Trailer</Button>}
+          </div>
+          <p className="mt-6 max-w-prose text-lg leading-relaxed">{d.overview || "No description yet."}</p>
+          <dl className="mt-6 space-y-2 text-ash">{d.director && <div><dt className="inline">By </dt><dd className="inline text-cream">{d.director}</dd></div>}{d.cast.length > 0 && <div><dt className="inline">With </dt><dd className="inline text-cream">{d.cast.join(", ")}</dd></div>}</dl>
+        </div>
+        <aside className="glass h-fit rounded-3xl p-6">
+          {playable ? <><h2 className="text-xl">In your room</h2><p className="mt-1 text-ash">This one plays here, in sync.</p></> : <>
+            <h2 className="text-xl">Catalogue only</h2>
+            <p className="mt-1 text-ash">Afterhours has no authorized copy, so it cannot play this here. If you own one and may share it, add it to your room.</p>
+            <Link href={`${base}/add?title=${encodeURIComponent(d.title)}&year=${d.year ?? ""}&tmdb=${d.tmdb_id}&type=${d.media_type}`} className={btn("quiet", "mt-4")}><Plus size={17} />Add our own copy</Link>
+          </>}
+          <h3 className="mb-2 mt-7 text-lg">Where it is streaming</h3>
+          {both.length > 0 && <p className="mb-3 text-rose">You could both use {both.map((p) => p.name).join(" or ")}.</p>}
+          <Providers where="United States" list={d.providers.US} /><Providers where="India" list={d.providers.IN} />
+          <p className="mt-3 text-xs text-smoke">Availability by JustWatch.{d.providers.link && <> <a href={d.providers.link} target="_blank" rel="noreferrer" className="underline hover:text-ash">See details</a></>}</p>
+        </aside>
+      </div>
+      <Dialog open={trailer} onClose={() => setTrailer(false)} title={`${d.title}: trailer`} wide>
+        {/* Loads only after a tap, and never starts by itself on a phone. */}
+        <iframe title="Trailer" className="aspect-video w-full rounded-2xl" src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(d.trailer ?? "")}?rel=0`} allow="fullscreen; encrypted-media; picture-in-picture" allowFullScreen />
+        <p className="mt-3 text-sm text-ash">Plays from YouTube. Expect 15 to 40 MB, which our data counter cannot see.</p>
+      </Dialog>
+    </article>
+  );
+}
+function Providers({ where, list }: { where: string; list: WatchProvider[] }) {
+  return <p className="border-t border-blush/8 py-2.5 text-sm"><span className="block text-ash">{where}</span>{list.length ? list.map((p) => `${p.name} (${VERB[p.type].toLowerCase()})`).join(", ") : "Not listed"}</p>;
+}
