@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { secureSeat, signOut } from "@/app/actions";
 import { resetUsage, setData, totalUsed, useData } from "@/lib/data-usage";
@@ -7,13 +8,18 @@ import { supabase } from "@/lib/supabase/client";
 import { AvatarPicker, Field, Status } from "./auth-forms";
 import { useRoom } from "./room-provider";
 import { PauseSwitch } from "./theater";
+import { useBase, useFeatures } from "./shell";
 import { InviteLink, useInvite } from "./tonight";
+import { StremioPanel } from "./stremio-panel";
 import { Button, Dialog, Person, Switch } from "./ui";
+import { btn } from "./ui-classes";
 
 const Card = ({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) => <section id={id} className="scroll-mt-24 border-t border-blush/12 py-8 md:grid md:grid-cols-[14rem_1fr] md:gap-10"><h2 className="mb-5 text-2xl">{title}</h2><div className="max-w-xl">{children}</div></section>;
 
 export function Us() {
   const { me, partner, partnerPresence, room, meId, guest, email, refresh, toast } = useRoom();
+  const { admin } = useFeatures();
+  const base = useBase();
   const d = useData();
   const owner = room.owner_id === meId;
   const { link, setToken } = useInvite();
@@ -86,6 +92,8 @@ export function Us() {
         {owner && <Button tone="ghost" className="-ml-4 mt-2" onClick={() => setAsk("rotate")}>Replace this link</Button>}
         {partner && <div className="mt-6 flex items-center justify-between gap-4"><Person profile={partner} presence={partnerPresence} />{owner && <Button tone="ghost" onClick={() => setAsk("partner")}>Free this seat</Button>}</div>}
       </Card>
+      {admin && <Card title="Media sources" id="sources"><p className="mb-4 text-ash">Link films from the catalogue to MP4 or HLS videos you are allowed to stream. Only you can see this.</p><Link href={`${base}/sources`} className={btn("quiet")}>Manage sources</Link></Card>}
+      <Card title="External integrations" id="integrations"><StremioPanel /></Card>
       <Card title="Your account">
         {guest ? <form action={seatAct} className="space-y-4"><p className="text-ash">You joined as a guest. Add an email and you can sign in from any device, even without the link.</p><Field label="Email" name="email" type="email" autoComplete="email" required /><Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} required /><Status state={seat} /><Button busy={seatBusy}>Keep my seat</Button></form>
           : <><p className="mb-4 text-ash">Signed in as {email}</p><form action={signOut}><Button tone="quiet">Sign out</Button></form></>}

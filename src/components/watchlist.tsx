@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { useData } from "@/lib/data-usage";
 import { supabase } from "@/lib/supabase/client";
-import { poster } from "./cards";
+import { poster, sourceFor } from "./cards";
 import { useRoom } from "./room-provider";
 import { useBase } from "./shell";
 import { btn } from "./ui-classes";
@@ -18,7 +18,7 @@ export function Watchlist() {
       {!watchlist.length && <div className="mt-6"><p className="mb-5 max-w-prose text-lg text-ash">Save anything either of you wants to see. It shows up here for both.</p><Link href={`${base}/browse`} className={btn("primary")}>Browse films</Link></div>}
       <ul className="mt-8 grid grid-cols-3 gap-x-3 gap-y-7 sm:grid-cols-4 sm:gap-x-5 lg:grid-cols-6">
         {watchlist.map((w) => {
-          const s = sources.find((x) => x.id === w.source_id || (w.tmdb_id && x.tmdb_id === w.tmdb_id && x.media_type === w.media_type));
+          const s = sources.find((x) => x.id === w.source_id) ?? sourceFor(sources, w);
           const by = members.find((m) => m.id === w.added_by);
           return (
             <li key={w.id} className="group relative">

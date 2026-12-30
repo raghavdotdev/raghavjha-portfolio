@@ -14,6 +14,12 @@ const TMDB_IMG = "https://image.tmdb.org/t/p";
 export const poster = (p: string, low: boolean) => `${TMDB_IMG}/${low ? "w185" : "w342"}${p}`;
 export const backdrop = (p: string, low: boolean) => `${TMDB_IMG}/${low ? "w300" : "w1280"}${p}`;
 
+/** The room's video for a TMDB title. One an administrator linked wins over the built-in library. */
+export function sourceFor(sources: Source[], t: { tmdb_id: number | null; media_type: string | null }) {
+  const all = t.tmdb_id ? sources.filter((s) => s.tmdb_id === t.tmdb_id && s.media_type === t.media_type) : [];
+  return all.find((s) => s.provider === "managed") ?? all.find((s) => s.status === "ready") ?? all[0];
+}
+
 /** Bytes for this film at a quality cap, or null when the source has not told us its bitrate. */
 export function estimate(s: Source, cap: number) {
   const r = pickUnder(s.renditions, cap);
@@ -56,7 +62,7 @@ export function CatalogCard({ item }: { item: CatalogItem }) {
   const base = useBase();
   const { sources } = useRoom();
   const low = useData().lowData;
-  const playable = sources.some((s) => s.tmdb_id === item.tmdb_id && s.media_type === item.media_type && s.status === "ready");
+  const playable = sourceFor(sources, item)?.status === "ready";
   return (
     <Link href={`${base}/title/${item.media_type}/${item.tmdb_id}`} prefetch={false} className="group block">
       <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-plum">

@@ -2,52 +2,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { bytes } from "@/lib/format";
+import { probeLink, probeVideo } from "@/lib/probe";
 import { labelLevels } from "@/lib/quality";
 import { supabase } from "@/lib/supabase/client";
-import type { Rendition } from "@/lib/types";
 import { useRoom } from "./room-provider";
 import { useBase, useFeatures } from "./shell";
 import { Button } from "./ui";
 
 type Mode = "link" | "archive" | "upload" | "local" | "provider";
-type Probe = { duration: number | null; renditions: Rendition[]; height: number | null };
-
-function probeVideo(src: string): Promise<{ duration: number; height: number }> {
-  return new Promise((ok, no) => {
-    const v = document.createElement("video");
-    const end = (f: () => void) => { clearTimeout(t); v.onloadedmetadata = v.onerror = null; f(); v.removeAttribute("src"); v.load(); };
-    const t = setTimeout(() => end(() => no(new Error("That link took too long to answer."))), 25_000);
-    v.preload = "metadata"; v.muted = true;
-    v.onloadedmetadata = () => end(() => ok({ duration: v.duration, height: v.videoHeight }));
-    v.onerror = () => end(() => no(new Error("Your browser cannot play that. Check the link opens a video and allows playback on other sites.")));
-    v.src = src;
-  });
-}
-/** Loads the real stream before saving anything, so nothing unplayable gets into the room. */
-async function probeLink(url: string, hls: boolean): Promise<Probe> {
-  if (!hls) {
-    const { duration, height } = await probeVideo(url);
-    const size = await fetch(url, { method: "HEAD" }).then((r) => Number(r.headers.get("content-length")) || 0, () => 0);
-    return { duration, height, renditions: size ? [{ height: labelLevels([{ width: 0, height }])[0], kbps: Math.round((size * 8) / duration / 1000), bytes: size }] : [] };
-  }
-  const Hls = (await import("hls.js")).default;
-  if (!Hls.isSupported()) { const { duration, height } = await probeVideo(url); return { duration, height, renditions: [] }; }
-  return new Promise((ok, no) => {
-    const h = new Hls({ autoStartLoad: false });
-    const v = document.createElement("video");
-    const end = (f: () => void) => { clearTimeout(t); h.destroy(); f(); };
-    const t = setTimeout(() => end(() => no(new Error("That stream took too long to answer."))), 25_000);
-    h.on(Hls.Events.MANIFEST_PARSED, () => { h.startLevel = 0; h.startLoad(); });
-    h.on(Hls.Events.LEVEL_LOADED, (_, d) => {
-      if (d.details.live) { end(() => no(new Error("Live streams cannot be paused together. Use a finished video."))); return; }
-      const labels = labelLevels(h.levels);
-      const renditions = h.levels.map((l, i) => ({ height: labels[i], kbps: Math.round((l.averageBitrate || l.bitrate) / 1000) })).filter((r) => r.kbps > 0);
-      end(() => ok({ duration: d.details.totalduration, height: null, renditions }));
-    });
-    h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) end(() => no(new Error("That stream could not be opened. It may be offline, or not allow other sites."))); });
-    h.loadSource(url); h.attachMedia(v);
-  });
-}
 
 export function AddFilm({ title: t0, year, tmdb, type }: { title: string; year: number | null; tmdb: number | null; type: "movie" | "tv" }) {
   const { room, meId, refresh } = useRoom();

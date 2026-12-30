@@ -4,7 +4,7 @@ export type Rendition = { height: number; kbps: number; bytes?: number; ref?: st
 export type SubtitleRef = { lang: string; label: string; ref: string };
 export type Source = {
   id: string; room_id: string | null; title: string; year: number | null; synopsis: string;
-  provider: "bundled" | "direct" | "archive" | "storage" | "local" | "configured";
+  provider: "bundled" | "direct" | "archive" | "storage" | "local" | "configured" | "managed";
   kind: "mp4" | "hls" | "file"; ref: string; license: string; attribution: string;
   still: string | null; tmdb_id: number | null; media_type: "movie" | "tv" | null;
   duration_s: number | null; renditions: Rendition[]; subtitles: SubtitleRef[];

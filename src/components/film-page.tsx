@@ -8,13 +8,14 @@ import { bytes, clock, runtime } from "@/lib/format";
 import { estimateBytes, pickUnder } from "@/lib/quality";
 import { WatchlistButton } from "./cards";
 import { useRoom } from "./room-provider";
-import { useBase } from "./shell";
+import { useBase, useFeatures } from "./shell";
 import { SubtitleUpload } from "./subtitle-upload";
 import { Button, Dialog, Switch } from "./ui";
 import { btn } from "./ui-classes";
 
 export function FilmPage({ id }: { id: string }) {
   const { sources, history, command, partner, partnerPresence, toast, refresh } = useRoom();
+  const { admin } = useFeatures();
   const router = useRouter();
   const base = useBase();
   const low = useData().lowData;
@@ -58,7 +59,7 @@ export function FilmPage({ id }: { id: string }) {
           </div>
           <p className="mt-4 text-ash">{!partner ? "You can start alone. Your place is saved." : partnerPresence ? `It plays for ${partner.display_name} too, at the same second.` : `${partner.display_name} is offline. They can join from wherever you have got to.`}</p>
           {s.attribution && <p className="mt-8 text-sm text-smoke">{s.attribution}</p>}
-          <div className="mt-8 flex flex-wrap gap-3"><SubtitleUpload source={s} />{s.room_id && <Button tone="ghost" onClick={() => setRemoving(true)}><Trash2 size={17} />Remove film</Button>}</div>
+          <div className="mt-8 flex flex-wrap gap-3"><SubtitleUpload source={s} />{s.provider === "managed" ? admin && <Link href={`${base}/sources?tmdb=${s.tmdb_id}`} className={btn("ghost")}>Change its video links</Link> : s.room_id && <Button tone="ghost" onClick={() => setRemoving(true)}><Trash2 size={17} />Remove film</Button>}</div>
         </div>
         <aside className="glass h-fit rounded-3xl p-6">
           <h2 className="text-xl">What it will cost you</h2>

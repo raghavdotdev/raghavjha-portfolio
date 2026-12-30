@@ -11,8 +11,8 @@ import { useRoom } from "./room-provider";
 import { Button, Dialog, IconButton, Mark, Person } from "./ui";
 import { btn } from "./ui-classes";
 
-export type Features = { tmdb: boolean; storage: boolean; providers: { id: string; name: string; kind: "hls" | "mp4" }[] };
-const FeatureContext = createContext<Features>({ tmdb: false, storage: false, providers: [] });
+export type Features = { admin: boolean; tmdb: boolean; storage: boolean; providers: { id: string; name: string; kind: "hls" | "mp4" }[] };
+const FeatureContext = createContext<Features>({ admin: false, tmdb: false, storage: false, providers: [] });
 export const useFeatures = () => useContext(FeatureContext);
 export const useBase = () => `/room/${useRoom().room.id}`;
 

@@ -50,6 +50,8 @@ Do not run `supabase config push`: `supabase/config.jsonc` holds settings for lo
 4. In **Settings → Functions**, choose a region close to your Supabase region.
 5. Return to step 1.5 and enter the final address.
 
+To manage film links from the site, add yourself to `public.admins`: see [the source manager](STREAMING_SOURCES.md#the-source-manager-administrators-only).
+
 ## 3. TMDB: browsing and search
 
 Create a free account at themoviedb.org, then **Settings → API → API Read Access Token**. Put it in `TMDB_READ_TOKEN`. The free API is for non-commercial use and requires the credit line shown on the Browse page.

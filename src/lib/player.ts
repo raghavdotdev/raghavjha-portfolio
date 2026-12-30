@@ -141,10 +141,7 @@ export class Player {
     if (q === this.snapshot.quality) return;
     this.set({ quality: q });
     if (this.hls) this.applyHlsQuality(q, false);
-    else if (this.src?.variants.length) {
-      const v = this.variantFor(q);
-      if (v && v.url !== this.video.currentSrc) { this.resumeAt = this.video.currentTime; this.playFile(v); }
-    }
+    else this.switchFile(q);
   }
   setLowData(low: boolean) {
     this.lowData = low;
@@ -152,7 +149,7 @@ export class Player {
       this.hls.config.maxBufferLength = low ? 30 : 60;
       this.hls.config.maxMaxBufferLength = low ? 45 : 120;
       if (this.snapshot.quality === "auto") this.applyHlsQuality("auto", false);
-    }
+    } else if (this.snapshot.quality === "auto") this.switchFile("auto");
   }
   setAudio(id: number) { if (this.hls) this.hls.audioTrack = id; }
 
@@ -177,6 +174,14 @@ export class Player {
   }
   private variantFor(q: Quality) {
     return pickUnder(this.src!.variants, q === "auto" ? (this.lowData ? 360 : 1080) : q);
+  }
+  /** MP4s have one file per size, so changing size means loading another at the same second. */
+  private switchFile(q: Quality) {
+    if (!this.src?.variants.length) return;
+    const v = this.variantFor(q);
+    if (!v || v.url === this.video.currentSrc) return;
+    this.resumeAt = this.video.currentTime || this.resumeAt;
+    this.playFile(v);
   }
   private playFile(v?: { url: string; height: number; kbps: number }) {
     if (v) { this.kbps = v.kbps; this.set({ activeHeight: v.height }); }

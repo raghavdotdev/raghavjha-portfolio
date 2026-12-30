@@ -53,6 +53,40 @@ describe("strangers", () => {
     await Promise.all([stranger.c.removeAllChannels(), friend.c.removeAllChannels()]);
   });
 });
+describe("films an administrator links", () => {
+  const admin = createClient(url, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+  const args = (p: object = {}) => ({ p_room: room, p_tmdb: 77, p_title: "Linked", p_year: 2008, p_synopsis: "", p_still: null, p_kind: "mp4", p_ref: "https://x.test/720.mp4", p_renditions: [{ height: 360, kbps: 600, ref: "https://x.test/360.mp4" }, { height: 720, kbps: 1800, ref: "https://x.test/720.mp4" }], p_duration: 60, p_license: "CC BY", ...p });
+  it("can only be added, changed or removed by an administrator", async () => {
+    // Before anyone is an admin, not even the room's owner may do this, nor make themselves one.
+    const email = (await owner.c.auth.getUser()).data.user!.email!;
+    expect((await owner.c.rpc("am_i_admin")).data).toBe(false);
+    expect((await owner.c.rpc("save_managed_source", args())).error?.message).toContain("admin_only");
+    expect((await owner.c.from("admins").insert({ email })).error).not.toBeNull();
+    expect((await owner.c.from("admins").select("*")).error).not.toBeNull();
+    expect((await owner.c.from("media_sources").insert({ room_id: room, title: "x", kind: "mp4", provider: "managed", ref: "https://x.test/a.mp4", tmdb_id: 1, media_type: "movie", uploaded_by: owner.id, rights_confirmed: true })).error).not.toBeNull();
+
+    expect((await admin.from("admins").insert({ email })).error).toBeNull();
+    try {
+      expect((await owner.c.rpc("am_i_admin")).data).toBe(true);
+      const id = (await owner.c.rpc("save_managed_source", args())).data;
+      expect(id).toMatch(/^[0-9a-f-]{36}$/);
+      expect((await owner.c.rpc("save_managed_source", args({ p_title: "Renamed" }))).data).toBe(id);   // replaces, keeps its ID
+      expect((await owner.c.rpc("save_managed_source", args({ p_ref: "javascript:1" }))).error).not.toBeNull();
+      expect((await owner.c.rpc("save_managed_source", args({ p_renditions: [{ height: 360, kbps: 1, ref: "magnet:?x" }] }))).error?.message).toContain("bad_link");
+
+      // The other person can watch it and nothing more; a stranger cannot see it at all.
+      expect((await friend.c.from("media_sources").select("title").eq("id", id)).data).toEqual([{ title: "Renamed" }]);
+      expect((await friend.c.rpc("am_i_admin")).data).toBe(false);
+      expect((await friend.c.rpc("save_managed_source", args())).error?.message).toContain("admin_only");
+      expect((await friend.c.from("media_sources").update({ title: "hacked" }).eq("id", id).select()).data).toEqual([]);
+      expect((await friend.c.from("media_sources").delete().eq("id", id).select()).data).toEqual([]);
+      expect((await stranger.c.from("media_sources").select("id").eq("id", id)).data).toEqual([]);
+      expect((await owner.c.from("media_sources").delete().eq("id", id).select("id")).data).toEqual([{ id }]);
+      const other = (await stranger.c.rpc("create_room", { p_name: "Elsewhere" })).data;
+      expect((await owner.c.rpc("save_managed_source", args({ p_room: other }))).error?.message).toContain("not_a_member");
+    } finally { await admin.from("admins").delete().eq("email", email); }
+  });
+});
 describe("members", () => {
   it("cannot impersonate, forge library films, or reach another room's files", async () => {
     expect((await friend.c.from("messages").insert({ room_id: room, user_id: owner.id, body: "x" })).error).not.toBeNull();

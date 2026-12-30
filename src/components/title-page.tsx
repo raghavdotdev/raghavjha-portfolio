@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useData } from "@/lib/data-usage";
 import { runtime } from "@/lib/format";
 import type { CatalogDetail, WatchProvider } from "@/lib/types";
-import { backdrop, NoCatalogue, poster, useTmdb, WatchlistButton } from "./cards";
+import { backdrop, NoCatalogue, poster, sourceFor, useTmdb, WatchlistButton } from "./cards";
 import { useRoom } from "./room-provider";
 import { useBase, useFeatures } from "./shell";
 import { Button, Dialog } from "./ui";
@@ -13,7 +13,7 @@ import { btn } from "./ui-classes";
 
 const VERB = { stream: "Stream", free: "Free", rent: "Rent", buy: "Buy" };
 export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
-  const { tmdb } = useFeatures();
+  const { tmdb, admin } = useFeatures();
   const { sources } = useRoom();
   const base = useBase();
   const low = useData().lowData;
@@ -22,7 +22,8 @@ export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
   if (!tmdb) return <div className="pt-10"><NoCatalogue /></div>;
   if (error) return <div className="grid min-h-[60dvh] place-items-center text-center"><div><p className="mb-4 text-lg text-ash">{error}</p><Button tone="quiet" onClick={retry}>Try again</Button></div></div>;
   if (!d) return <div className="pt-10" role="status" aria-label="Loading"><div className="skeleton h-[45dvh] rounded-3xl" /><div className="skeleton mt-6 h-12 w-1/2 rounded-xl" /></div>;
-  const playable = sources.find((s) => s.tmdb_id === d.tmdb_id && s.media_type === d.media_type && s.status === "ready");
+  const found = sourceFor(sources, d);
+  const playable = found?.status === "ready" ? found : undefined;
   const both = d.providers.US.filter((p) => p.type === "stream" && d.providers.IN.some((q) => q.name === p.name && q.type === "stream"));
   return (
     <article>
@@ -52,6 +53,7 @@ export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
             <p className="mt-1 text-ash">Afterhours has no authorized copy, so it cannot play this here. If you own one and may share it, add it to your room.</p>
             <Link href={`${base}/add?title=${encodeURIComponent(d.title)}&year=${d.year ?? ""}&tmdb=${d.tmdb_id}&type=${d.media_type}`} className={btn("quiet", "mt-4")}><Plus size={17} />Add our own copy</Link>
           </>}
+          {admin && d.media_type === "movie" && <Link href={`${base}/sources?tmdb=${d.tmdb_id}`} className={btn("ghost", "-ml-3 mt-2")}>{found?.provider === "managed" ? "Change its video links" : "Link a video to this film"}</Link>}
           <h3 className="mb-2 mt-7 text-lg">Where it is streaming</h3>
           {both.length > 0 && <p className="mb-3 text-rose">You could both use {both.map((p) => p.name).join(" or ")}.</p>}
           <Providers where="United States" list={d.providers.US} /><Providers where="India" list={d.providers.IN} />

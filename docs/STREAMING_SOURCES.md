@@ -5,6 +5,7 @@ TMDB describes films. It does not supply them. A title is playable only when you
 | Source | How to add it | Notes |
 | --- | --- | --- |
 | Built-in library | Already there | Public-domain and openly licensed films, plus the Sync Reel |
+| Linked by an administrator | Settings → Media sources | MP4 (one link per quality) or HLS, tied to a TMDB film. See below. |
 | Internet Archive | Add a film → paste the archive.org page | Check the licence on the item. Speed varies. |
 | Video link | Add a film → paste an MP4 or `.m3u8` address | The host must allow playback from other sites (CORS) for HLS |
 | We both have the file | Each of you picks your own copy | Nothing is uploaded and no video data is used. Best for a DVD or download you both own. |
@@ -16,6 +17,30 @@ Everyone who adds a film confirms they have the right to share it. That is a rec
 ## Netflix, Prime Video, Hotstar and similar
 
 These cannot be played inside Afterhours. They encrypt their films (DRM) and offer no public way for other sites to play them. Afterhours does not work around that. If you both subscribe, use the service's own app for the film and Afterhours for the call and chat.
+
+## The source manager (administrators only)
+
+Settings → Media sources ties a TMDB film to a video you may stream, without touching the code. The film then shows "Ready to play" wherever it appears in the catalogue, and wins over a built-in copy.
+
+Make yourself an administrator once, in the Supabase SQL editor. Use the confirmed email you sign in with, in lowercase:
+
+```sql
+insert into public.admins (email) values ('you@example.com');
+```
+
+There is no way to do this from the site. To undo it, delete the row.
+
+- **MP4:** paste one link per size of the same film, up to five. The quality is read from each file.
+- **HLS:** paste the `.m3u8` link. Its qualities come from the playlist.
+- **Subtitles:** add `.srt` or `.vtt` files and choose the language.
+
+"Check links" loads the video in your browser before anything is saved. It refuses links that do not play, are live, do not allow skipping, or (for MP4) are different lengths, since those would drift apart. The host must allow playback from other sites (CORS) for HLS. If a host hides its file sizes, the data counter uses a rough guess.
+
+Linked films belong to the room you add them in. Your partner can watch them, and their browser needs the address to play them, so do not use a link that only you may see. A link that expires has to be replaced; use a licensed service (below) when links need signing.
+
+## Stremio
+
+Settings → External integrations has links that open Stremio. It is a separate app: it plays on its own, and nothing from it reaches the shared player, the sync or the data counter.
 
 ## Connecting a licensed service
 
@@ -32,10 +57,11 @@ Set `STREAM_PROVIDERS` on the server to a JSON array on one line:
 | `url` | Must start with `https://`. `{ref}` is the ID you type when adding a film, `{expires}` a Unix time, `{token}` the signature |
 | `secretEnv` | Optional. Name of another server variable holding the signing key |
 | `ttlSeconds` | How long a link lasts. At least 60; default 6 hours |
+| `qualities` | Optional, MP4 only. The sizes on offer, such as `[{"height":360,"kbps":600},{"height":720,"kbps":1800}]`. Put `{quality}` in the `url`. Low-data mode then picks 360p or below. HLS needs nothing here |
 
 The signature is the hex HMAC-SHA256 of `{ref}` followed directly by `{expires}`. The key stays on the server.
 
-If a service signs links differently or needs an API call, add a function to `resolvers` in `src/lib/providers.ts`. A wholly new kind of source also needs its name added to the `Source` type and to the `provider` check in the database. The player and sync code do not change.
+If a service signs links differently or needs an API call, register a provider on `mediaRegistry` in `src/lib/providers.ts` (the types are in `src/lib/media-registry.ts`). A wholly new kind of source also needs its name added to the `Source` type and to the `provider` check in the database. The player and sync code do not change.
 
 ## Converting a file yourself
 

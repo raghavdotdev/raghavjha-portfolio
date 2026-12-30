@@ -14,8 +14,9 @@ export const GET = handler(async (_: Request, { params }: Ctx) => {
 export const DELETE = handler(async (_: Request, { params }: Ctx) => {
   const { db, source } = await requireSource((await params).id);
   if (!source.room_id) return fail(403, "Library films cannot be removed.");
-  const { error } = await db.from("media_sources").delete().eq("id", source.id);
+  const { data, error } = await db.from("media_sources").delete().eq("id", source.id).select("id");
   if (error) return fail(400, error.message);
+  if (!data.length) return fail(403, "Only an administrator can remove this film.");
   if (source.provider === "storage" && hasStorage()) await removePrefix(`rooms/${source.room_id}/${source.id}/`);
   return Response.json({ ok: true });
 });
