@@ -26,3 +26,24 @@ export function pickUnder<T extends { height: number }>(options: T[], cap: numbe
 }
 
 export const estimateBytes = (kbps: number, seconds: number) => (kbps * 1000 * seconds) / 8;
+
+
+/** Unknown bitrate/duration is not zero data. File sizes take precedence over estimates. */
+export function renditionBytes(r: { bytes?: number; kbps: number }, duration: number | null): number | null {
+  if (typeof r.bytes === "number" && Number.isFinite(r.bytes) && r.bytes > 0) return r.bytes;
+  return duration && Number.isFinite(duration) && duration > 0 && Number.isFinite(r.kbps) && r.kbps > 0
+    ? estimateBytes(r.kbps, duration) : null;
+}
+
+export function watchEstimate(source: {
+  provider: string; duration_s: number | null; renditions: { height: number; kbps: number; bytes?: number }[];
+}, cap: number, from = 0): { height: number | null; bytes: number } | null {
+  if (source.provider === "local") return { height: null, bytes: 0 };
+  const r = pickUnder(source.renditions, cap);
+  if (!r) return null;
+  const full = renditionBytes(r, source.duration_s);
+  if (full === null) return null;
+  const duration = source.duration_s;
+  const fraction = duration && duration > 0 ? Math.max(0, 1 - Math.max(0, from) / duration) : 1;
+  return { height: r.height, bytes: full * fraction };
+}

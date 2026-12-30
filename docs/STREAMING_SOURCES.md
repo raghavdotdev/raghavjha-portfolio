@@ -80,3 +80,10 @@ This makes 240p to 1080p, never larger than the original, with all audio tracks 
 | 1080p | 2.9 GB |
 
 These apply to files converted here. Films from other hosts are often larger; the film page shows an estimate for each one.
+
+
+## Finding a film and planning data
+
+Browse → Watch now lists actual ready sources without fetching the full TMDB catalogue. The optional remaining-data filter excludes sources whose size is unknown and compares the estimated video bytes at the device's Auto quality with its remaining budget. It is a planning aid, not a network quota: voice, preloading, re-buffering, and browser-native HLS quality can change consumption. The film details page estimates the remaining film when resuming, and warns about known over-budget or missing low-quality sources.
+
+Add a film → Internet Archive → Find open copies searches metadata for the film title and shows only items with recognized CC BY/CC BY-SA, CC0 or public-domain-mark links. These are uploader claims, not verified licenses or exact movie matches. Review the original item, check both countries' rights, then explicitly select a link and confirm permission before adding it. No search result is silently imported or played. The search does not guarantee modern commercial releases or even a playable MP4; the existing archive resolver checks available video variants.
