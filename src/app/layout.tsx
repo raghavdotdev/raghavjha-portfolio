@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Rufina } from "next/font/google";
+import { RECOVER_SCRIPT } from "@/lib/recover";
 import "./globals.css";
 
 const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"] });
@@ -16,6 +17,7 @@ export const viewport: Viewport = { themeColor: "#080506", width: "device-width"
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${hanken.variable} ${rufina.variable} antialiased`}>
+      <head><script dangerouslySetInnerHTML={{ __html: RECOVER_SCRIPT }} /></head>
       <body className="font-sans">{children}</body>
     </html>
   );
