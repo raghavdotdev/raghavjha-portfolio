@@ -127,3 +127,34 @@ describe("members", () => {
     expect((await (await guest()).c.rpc("join_room", { p_token: token })).error?.message).toContain("invite_invalid");
   });
 });
+
+
+describe("private torrent imports", () => {
+  const service = createClient(url, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+  it("only the service can queue an import for an administrator-owned room", async () => {
+    const email = (await owner.c.auth.getUser()).data.user!.email!;
+    const id = crypto.randomUUID();
+    const args = { p_id: id, p_room: room, p_title: "Synthetic torrent", p_license: "Original test material", p_ext: "mp4", p_duration: 2, p_tmdb: 345 };
+    expect((await service.rpc("check_torrent_import_room", { p_room: room })).error).not.toBeNull();
+    expect((await service.rpc("queue_torrent_import", args)).error).not.toBeNull();
+    expect((await service.from("admins").insert({ email })).error).toBeNull();
+    try {
+      expect((await service.rpc("check_torrent_import_room", { p_room: room })).data).toBe(owner.id);
+      for (const c of [owner.c, friend.c, stranger.c, make()]) {
+        expect((await c.rpc("check_torrent_import_room", { p_room: room })).error).not.toBeNull();
+        expect((await c.rpc("queue_torrent_import", args)).error).not.toBeNull();
+      }
+      expect((await service.rpc("queue_torrent_import", { ...args, p_ext: "../bad" })).error).not.toBeNull();
+      expect((await service.rpc("queue_torrent_import", args)).data).toBe(id);
+      const ref = `rooms/${room}/${id}/original.mp4`;
+      expect((await friend.c.from("media_sources").select("provider,ref,status,tmdb_id").eq("id", id)).data).toEqual([{ provider: "storage", ref, status: "processing", tmdb_id: 345 }]);
+      expect((await stranger.c.from("media_sources").select("id").eq("id", id)).data).toEqual([]);
+      expect((await service.from("transcode_jobs").select("input_key,status").eq("source_id", id)).data).toEqual([{ input_key: ref, status: "queued" }]);
+      // No partial second source or job is created by a duplicate import ID.
+      expect((await service.rpc("queue_torrent_import", args)).error).not.toBeNull();
+    } finally {
+      await service.from("media_sources").delete().eq("id", id);
+      await service.from("admins").delete().eq("email", email);
+    }
+  });
+});

@@ -32,7 +32,7 @@ function run(cmd, args, onLine) {
 }
 
 export async function probe(input) {
-  const j = JSON.parse(await run("ffprobe", ["-v", "error", "-print_format", "json", "-show_streams", "-show_format", input]));
+  const j = JSON.parse(await run("ffprobe", ["-v", "error", "-protocol_whitelist", "file,pipe", "-print_format", "json", "-show_streams", "-show_format", input]));
   const video = j.streams.find((s) => s.codec_type === "video" && !s.disposition?.attached_pic);
   if (!video) throw new Error("This file has no video track.");
   return {
@@ -56,7 +56,7 @@ export async function transcode(input, outDir, { onProgress, preset = "veryfast"
   const split = `[0:${info.videoIndex}]format=yuv420p,split=${rungs.length}${rungs.map((_, i) => `[s${i}]`).join("")}`;
   const scale = rungs.map((r, i) =>
     `[s${i}]scale=w=${r.width}:h=${r.height}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[v${i}]`);
-  const args = ["-y", "-v", "error", "-progress", "pipe:1", "-i", input, "-filter_complex", [split, ...scale].join(";")];
+  const args = ["-y", "-v", "error", "-progress", "pipe:1", "-protocol_whitelist", "file,pipe", "-i", input, "-filter_complex", [split, ...scale].join(";")];
   rungs.forEach((r, i) => args.push("-map", `[v${i}]`, `-b:v:${i}`, `${r.kbps}k`,
     `-maxrate:v:${i}`, `${Math.round(r.kbps * 1.2)}k`, `-bufsize:v:${i}`, `${r.kbps * 2}k`));
   info.audio.forEach((a) => args.push("-map", `0:${a.index}`));
@@ -96,7 +96,7 @@ export async function transcode(input, outDir, { onProgress, preset = "veryfast"
   for (const [i, s] of info.subs.entries()) {
     const file = path.join(outDir, `sub_${i}.vtt`);
     try {
-      await run("ffmpeg", ["-y", "-v", "error", "-i", input, "-map", `0:${s.index}`, "-c:s", "webvtt", file]);
+      await run("ffmpeg", ["-y", "-v", "error", "-protocol_whitelist", "file,pipe", "-i", input, "-map", `0:${s.index}`, "-c:s", "webvtt", file]);
       subtitles.push({ lang: s.tags?.language ?? "und", label: s.tags?.title ?? s.tags?.language ?? `Subtitles ${i + 1}`, file });
     } catch { /* one broken subtitle track should not sink the film */ }
   }

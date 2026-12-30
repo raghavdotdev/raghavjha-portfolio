@@ -106,3 +106,7 @@ The film never travels between the two of you. Each browser streams it from the 
 | `src/lib/voice.ts` | WebRTC calls |
 | `src/components/theater.tsx` | The watching screen |
 | `media/` | FFmpeg conversion and the worker |
+
+### Optional private torrent import
+
+Administrators can import an authorized torrent or magnet on a private operator machine, queue conversion into HLS, and watch the resulting movie using the existing room player. See [the torrent import setup](docs/TORRENT_IMPORT.md). The website does not search torrent indexes or accept public torrent jobs.
