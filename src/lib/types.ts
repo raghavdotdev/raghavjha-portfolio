@@ -44,6 +44,7 @@ export type CatalogItem = {
 };
 export type WatchProvider = { name: string; type: "stream" | "rent" | "buy" | "free" };
 export type CatalogDetail = CatalogItem & {
+  imdb_id?: string | null;
   genres: string[]; runtime: number | null; tagline: string; cast: string[]; director: string | null;
   trailer: string | null; providers: { US: WatchProvider[]; IN: WatchProvider[]; link: string | null };
 };
