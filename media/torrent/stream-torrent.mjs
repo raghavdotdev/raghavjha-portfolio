@@ -8,7 +8,7 @@ import { probeMp4 } from "./stream-probe.mjs";
 
 const MAX_BYTES = 2_000_000_000;
 /** Only called with a pinned reviewed-catalogue magnet from the private CLI. */
-export async function openReviewedStream(magnet,signal) {
+export async function openReviewedStream(magnet,signal,{localPeer} = {}) {
   const dir = await mkdtemp(path.join(tmpdir(),"afterhours-stream-"));
   let client, closing;
   const abort = new AbortController();
@@ -21,12 +21,15 @@ export async function openReviewedStream(magnet,signal) {
   const stop = () => { void close().catch(() => {}); };
   try {
     if (signal.aborted) throw signal.reason;
-    client = new WebTorrent({natUpnp:false,natPmp:false,lsd:false,webSeeds:false,maxConns:30,uploadLimit:128*1024,utp:false});
+    client = new WebTorrent({natUpnp:false,natPmp:false,lsd:false,webSeeds:false,maxConns:30,uploadLimit:128*1024,utp:false,
+      // Test-only injection, never supplied by the HTTP handler or CLI.
+      ...(localPeer ? {dht:false,tracker:false,utPex:false} : {})});
     const fail = () => { void close().catch(() => {}); };
     client.on("error",fail);
     signal.addEventListener("abort",stop,{once:true});
     const torrent = client.add(magnet,{path:path.join(dir,"pieces"),store:PrivateStore,deselect:true,destroyStoreOnDestroy:true});
     torrent.on("error",fail);
+    if (localPeer) torrent.once("infoHash", () => torrent.addPeer(localPeer));
     await waitReady(torrent,AbortSignal.any([combined,AbortSignal.timeout(45_000)]));
     const file = pickVideo(torrent.files,undefined,MAX_BYTES);
     if (!await probeMp4(file,combined)) throw new StreamProblem(415,"This edition needs the existing download and conversion workflow");
@@ -42,3 +45,4 @@ export async function openReviewedStream(magnet,signal) {
     throw err;
   }
 }
+

@@ -1,4 +1,4 @@
-# Private progressive streaming prototype
+# Private progressive streaming and website integration
 
 The dedicated local streaming backend is separate from Next.js/Vercel and does not use the service-role or storage keys. It only accepts the three pinned reviewed catalogue IDs from `media/torrent/catalog.mjs`. It does not accept arbitrary URLs, magnets, add-on results or user-supplied filenames.
 
@@ -17,7 +17,7 @@ Requires Node 22+, FFmpeg/FFprobe and the existing torrent dependencies. Review 
 
 ```bash
 npm --prefix media/torrent ci
-node --test media/torrent/stream-core.test.mjs media/torrent/stream-probe.test.mjs
+node --test media/torrent/stream-core.test.mjs media/torrent/stream-probe.test.mjs media/torrent/stream-torrent.test.mjs
 ```
 
 Set `AFTERHOURS_STREAM_SECRET` to a random private secret (at least 32 characters) in a private environment, then run on a trusted isolated operator computer:
@@ -28,8 +28,20 @@ node media/torrent/stream-server.mjs --confirm-rights
 
 The server listens at `127.0.0.1:8788` (override with `AFTERHOURS_STREAM_PORT`). The operator's HTTP client can request the reviewed `/video/sintel` resource with its private Authorization bearer header and optional Range header. This may download and upload to peers. Do not pass the bearer key to browsers, put it in a URL or expose the port through a tunnel.
 
-## Remaining website integration
+## Connect to the After Hours player for private testing
 
-This is a backend prototype, not a live browser playback feature. The website currently has the existing direct-video/converted HLS paths; PR #6, if merged, adds the reviewed catalogue request queue. Neither is replaced by this service. A production gateway must authenticate room membership and source authorization against the database for each request, enforce quotas, and forward byte ranges privately. Only after dependency security review and isolated end-to-end testing should it connect to the existing After Hours player. Real-time transcoding, adaptive bitrate from incomplete media, episode lookup, deployment and public peer verification are not implemented by this change.
+The new provider and migration connect the fixed reviewed catalogue to the regular room player. The existing download-and-convert queue remains unchanged. The UI is disabled by default and on Vercel; use a self-hosted Next.js test instance on the same machine as the worker.
 
-The tests use generated in-memory bytes, generated silent local video and loopback HTTP only. It does not validate real swarm throughput or browser codec behavior.
+1. Apply the reviewed progressive playback migration after the torrent-requests migration to a **local test database**. The migration adds the restricted `reviewed_torrent` source type, the administrator-owner-only `add_reviewed_stream` RPC, and restrictive policies against forged/edited rows.
+2. Configure the existing Next.js instance for that database (see DEPLOYMENT.md). In its private environment set `AFTERHOURS_PROGRESSIVE_ENABLED=1`, `AFTERHOURS_STREAM_PORT=8788`, and `AFTERHOURS_STREAM_SECRET` to the same random secret used by the worker. No `NEXT_PUBLIC_` variable is needed. Start the worker with only the streaming variables, not database/storage credentials.
+3. As a confirmed room-owner administrator, go to **Add a film → Torrent library**. Confirm rights, choose **Add progressive source** for a reviewed title, then **Watch progressively**. The regular film page and existing synchronized player handle playback, seek, pause and buffering. Room partners can use the same source once it is added. The alternative import button still queues download and conversion for adaptive quality.
+
+The source row stores a reviewed catalogue ID, not a magnet. The player resolves it to a same-origin `/api/reviewed-stream/<source-id>` path. Every GET/HEAD request checks Supabase row-level room authorization and source rights and forwards only a single byte range to the fixed loopback worker. Worker credentials, torrent references and arbitrary URLs are not exposed. Successful responses stream bytes rather than buffering a whole file.
+
+A progressive source is selectable before its peer availability is known; it is not an availability guarantee. The worker conservatively accepts direct-play H.264/AAC MP4s with readable early metadata. If unavailable or incompatible, try the existing import and conversion flow. Progressive playback uses original quality and does not offer adaptive quality or a reliable data-use estimate.
+
+## Deployment status and safety
+
+This is intentionally private test infrastructure, not a production rollout. The public Vercel site cannot reach a worker on another machine's loopback. Do not expose the worker port or route public traffic to this self-hosted test until the tracker dependency advisory is resolved, the deployment is isolated, rate limits and filesystem/network quotas are reviewed, and authenticated end-to-end playback and database policy tests have passed. Real-time transcoding and adaptive bitrate from incomplete media, episode lookup, and public peer verification remain unimplemented.
+
+The tests use only generated silent local clips, in-memory bytes and a loopback-only seeder; they do not verify public swarm availability or live browser behavior.

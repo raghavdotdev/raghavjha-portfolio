@@ -4,7 +4,7 @@ import { RoomProvider, type RoomData } from "@/components/room-provider";
 import { Shell } from "@/components/shell";
 import { currentUser } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/api";
-import { hasStorage, hasTmdb, streamProviders } from "@/lib/env";
+import { hasStorage, hasTmdb, streamProviders, reviewedStreamConfig } from "@/lib/env";
 import type { Profile } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Tonight" };
@@ -32,10 +32,11 @@ export default async function Layout({ params, children }: LayoutProps<"/room/[i
     watchlist: watchlist.data ?? [], history: history.data ?? [], nights: nights.data ?? [],
     messages: (messages.data ?? []).reverse(), playback: playback.data,
   } as RoomData;
-  const features = { admin: admin.data === true, tmdb: hasTmdb(), storage: hasStorage(), providers: streamProviders().map((p) => ({ id: p.id, name: p.name, kind: p.kind })) };
+  const features = { admin: admin.data === true, tmdb: hasTmdb(), storage: hasStorage(), progressive: !!reviewedStreamConfig(), providers: streamProviders().map((p) => ({ id: p.id, name: p.name, kind: p.kind })) };
   return (
     <RoomProvider key={id} initial={initial} meId={user.id} guest={user.guest} email={user.email}>
       <Shell features={features}>{children}</Shell>
     </RoomProvider>
   );
 }
+

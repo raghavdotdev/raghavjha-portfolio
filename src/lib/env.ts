@@ -19,3 +19,13 @@ export function streamProviders(): ConfiguredProvider[] {
 }
 export const hasStorage = () => Boolean(process.env.S3_ENDPOINT && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY);
 export const hasTmdb = () => Boolean(process.env.TMDB_READ_TOKEN);
+
+// The peer engine stays on the same host; the feature is off unless explicitly enabled.
+export function reviewedStreamConfig() {
+  const secret = process.env.AFTERHOURS_STREAM_SECRET;
+  const port = Number(process.env.AFTERHOURS_STREAM_PORT || 8788);
+  if (process.env.AFTERHOURS_PROGRESSIVE_ENABLED !== "1" || process.env.VERCEL ||
+      !secret || secret.length < 32 || !/^[!-~]+$/.test(secret) ||
+      !Number.isInteger(port) || port < 1024 || port > 65535) return null;
+  return { secret, port };
+}

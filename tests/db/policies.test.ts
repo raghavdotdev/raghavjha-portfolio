@@ -87,6 +87,36 @@ describe("films an administrator links", () => {
     } finally { await admin.from("admins").delete().eq("email", email); }
   });
 });
+describe("reviewed progressive sources", () => {
+  const service = createClient(url, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+  it("restricts creation to the confirmed room admin, deduplicates and keeps access room-local", async () => {
+    const email = (await owner.c.auth.getUser()).data.user!.email!;
+    expect((await owner.c.rpc("add_reviewed_stream", { p_room: room, p_catalog: "sintel", p_rights: true })).error).not.toBeNull();
+    expect((await service.from("admins").insert({ email })).error).toBeNull();
+    let id: string | undefined;
+    try {
+      const args = { p_room: room, p_catalog: "sintel", p_rights: true };
+      for (const c of [friend.c, stranger.c, make()]) expect((await c.rpc("add_reviewed_stream", args)).error).not.toBeNull();
+      expect((await owner.c.rpc("add_reviewed_stream", { ...args, p_catalog: "arbitrary" })).error).not.toBeNull();
+      expect((await owner.c.rpc("add_reviewed_stream", { ...args, p_rights: false })).error).not.toBeNull();
+      expect((await owner.c.from("media_sources").insert({ room_id: room, title: "Forged", kind: "mp4", provider: "reviewed_torrent", ref: "sintel", uploaded_by: owner.id, rights_confirmed: true })).error).not.toBeNull();
+      const added = await owner.c.rpc("add_reviewed_stream", args);
+      expect(added.error).toBeNull();
+      id = added.data;
+      expect(id).toMatch(/^[0-9a-f-]{36}$/);
+      expect((await owner.c.rpc("add_reviewed_stream", args)).data).toBe(id);
+      expect((await friend.c.from("media_sources").select("provider,ref").eq("id", id)).data).toEqual([{ provider: "reviewed_torrent", ref: "sintel" }]);
+      expect((await stranger.c.from("media_sources").select("id").eq("id", id)).data).toEqual([]);
+      expect((await friend.c.from("media_sources").update({ title: "Forged" }).eq("id", id).select("id")).data).toEqual([]);
+      expect((await friend.c.from("media_sources").delete().eq("id", id).select("id")).data).toEqual([]);
+      expect((await owner.c.from("media_sources").delete().eq("id", id).select("id")).data).toEqual([{ id }]);
+    } finally {
+      if (id) await service.from("media_sources").delete().eq("id", id);
+      await service.from("admins").delete().eq("email", email);
+    }
+  });
+});
+
 describe("members", () => {
   it("cannot impersonate, forge library films, or reach another room's files", async () => {
     expect((await friend.c.from("messages").insert({ room_id: room, user_id: owner.id, body: "x" })).error).not.toBeNull();
@@ -158,3 +188,4 @@ describe("private torrent imports", () => {
     }
   });
 });
+

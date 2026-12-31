@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
 import { useRoom } from "./room-provider";
-import { useBase } from "./shell";
+import { useBase, useFeatures } from "./shell";
 import { Button } from "./ui";
 
 const films = [
@@ -23,7 +23,8 @@ function status(job: Job) {
 }
 
 export function TorrentRequests() {
-  const { room } = useRoom();
+  const { room, sources, refresh } = useRoom();
+  const { progressive } = useFeatures();
   const base = useBase();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [rights, setRights] = useState(false);
@@ -63,22 +64,40 @@ export function TorrentRequests() {
     } catch { setError("Could not request this film. Only a confirmed administrator who owns this room can import."); }
     finally { setBusy(""); }
   }
+  async function addProgressive(catalog: string) {
+    if (!progressive || !rights || busy) return;
+    setBusy("stream:" + catalog); setError("");
+    try {
+      const { error } = await supabase().rpc("add_reviewed_stream", { p_room: room.id, p_catalog: catalog, p_rights: rights });
+      if (error) throw error;
+      await refresh("sources");
+      setRights(false);
+    } catch { setError("Could not add the progressive source. Verify your administrator access and database migration."); }
+    finally { setBusy(""); }
+  }
   return <section className="mt-8 space-y-4 rounded-2xl border border-blush/12 p-5">
     <h2 className="text-2xl">Torrent library</h2>
-    <p className="text-sm text-ash">Reviewed open films. The private worker downloads and converts each film before it becomes playable in your room.</p>
+    <p className="text-sm text-ash">{progressive ? "Reviewed open films. Try progressive playback at the original quality, or import for adaptive qualities and reliable seeking." : "Reviewed open films. The private worker downloads and converts each film before it becomes playable in your room."}</p>
     <label className="flex gap-3"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-1 size-5 accent-rose" /><span>I have permission to stream, share and upload this film to peers.</span></label>
     {loadError && <p role="alert" className="text-rose">{loadError}</p>}
     {error && <p role="alert" className="text-rose">{error}</p>}
     {films.map((film) => {
       const job = jobs.find((j) => j.catalog_id === film.id);
+      const live = sources.find(s => s.provider === "reviewed_torrent" && s.room_id === room.id && s.ref === film.id);
       return <div key={film.id} className="border-t border-blush/12 py-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="font-medium">{film.title} ({film.year})</p><a href={film.license} className="text-sm text-ash underline" target="_blank" rel="noreferrer">CC BY 3.0 · licence and credits</a></div>
           {job?.sourceStatus === "ready" ? <Link className="text-blush underline" href={`${base}/film/${job.id}`}>Watch together</Link> :
             <Button type="button" tone="quiet" busy={busy === film.id} disabled={!rights || !!busy || !!loadError || (!!job && job.status !== "failed")} onClick={() => request(film.id)}>{job?.status === "failed" ? "Retry import" : "Request import"}</Button>}
         </div>
+        {progressive && <div className="flex flex-wrap items-center gap-3">
+          {live ? <Link className="text-blush underline" href={`${base}/film/${live.id}`}>Watch progressively</Link> :
+            <Button type="button" tone="quiet" busy={busy === "stream:" + film.id} disabled={!rights || !!busy} onClick={() => addProgressive(film.id)}>Add progressive source</Button>}
+          <span className="text-xs text-ash">Original quality · depends on peer availability and codec</span>
+        </div>}
         {job && <p role="status" className="text-sm text-ash">{status(job)}</p>}
       </div>;
     })}
   </section>;
 }
+

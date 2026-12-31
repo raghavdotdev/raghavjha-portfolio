@@ -14,8 +14,8 @@ import { Button, Dialog, Switch } from "./ui";
 import { btn } from "./ui-classes";
 
 export function FilmPage({ id }: { id: string }) {
-  const { sources, history, command, partner, partnerPresence, toast, refresh } = useRoom();
-  const { admin } = useFeatures();
+  const { room, meId, sources, history, command, partner, partnerPresence, toast, refresh } = useRoom();
+  const { admin, progressive } = useFeatures();
   const router = useRouter();
   const base = useBase();
   const data = useData();
@@ -54,15 +54,16 @@ export function FilmPage({ id }: { id: string }) {
         <div>
           {s.synopsis && <p className="max-w-prose text-lg leading-relaxed text-cream/90">{s.synopsis}</p>}
           <div className="mt-7 flex flex-wrap gap-3">
-            {s.status === "ready" ? <>
+            {s.provider === "reviewed_torrent" && !progressive ? <p className="text-ash">Progressive streaming is disabled on this deployment. Use the reviewed import option instead.</p> : s.status === "ready" ? <>
               <Button busy={busy} onClick={() => play()} className="min-h-13 px-9 text-lg">{!busy && <Play size={20} fill="currentColor" />}{h ? `Resume at ${clock(h.position)}` : "Play"}</Button>
               {h && <Button tone="quiet" disabled={busy} onClick={() => play(0)} className="min-h-13"><RotateCcw size={17} />From the start</Button>}
             </> : <p className="glass rounded-2xl px-5 py-4">{s.status === "failed" ? `Conversion failed. ${s.error ?? ""}` : s.status === "uploading" ? "This upload did not finish. Remove it and try again." : "Being converted into data-friendly qualities. It will appear here when it is done."}</p>}
             <WatchlistButton source={s} className="min-h-13" />
           </div>
+          {s.provider === "reviewed_torrent" && progressive && <p className="mt-4 text-ash">This source streams at original quality, may take time to buffer, and depends on peers. <Link className="underline text-blush" href={`${base}/add`}>Import and convert instead</Link>.</p>}
           <p className="mt-4 text-ash">{!partner ? "You can start alone. Your place is saved." : partnerPresence ? `It plays for ${partner.display_name} too, at the same second.` : `${partner.display_name} is offline. They can join from wherever you have got to.`}</p>
           {s.attribution && <p className="mt-8 text-sm text-smoke">{s.attribution}</p>}
-          <div className="mt-8 flex flex-wrap gap-3"><SubtitleUpload source={s} />{s.provider === "managed" ? admin && <Link href={`${base}/sources?tmdb=${s.tmdb_id}`} className={btn("ghost")}>Change its video links</Link> : s.room_id && <Button tone="ghost" onClick={() => setRemoving(true)}><Trash2 size={17} />Remove film</Button>}</div>
+          <div className="mt-8 flex flex-wrap gap-3"><SubtitleUpload source={s} />{s.provider === "managed" ? admin && <Link href={`${base}/sources?tmdb=${s.tmdb_id}`} className={btn("ghost")}>Change its video links</Link> : s.room_id && (s.provider !== "reviewed_torrent" || (admin && room.owner_id === meId)) && <Button tone="ghost" onClick={() => setRemoving(true)}><Trash2 size={17} />Remove film</Button>}</div>
         </div>
         <aside className="glass h-fit rounded-3xl p-6">
           <h2 className="text-xl">What it will cost you</h2>
@@ -86,3 +87,4 @@ export function FilmPage({ id }: { id: string }) {
     </article>
   );
 }
+

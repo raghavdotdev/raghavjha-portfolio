@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import WebTorrent from "webtorrent";
+import { openReviewedStream } from "./stream-torrent.mjs";
+import { createSessionPool, createStreamingServer } from "./stream-core.mjs";
+
+test("streams a generated MP4 through the real engine and private range server using only a loopback peer",{timeout:40_000},async t=>{
+  const dir=await mkdtemp(path.join(tmpdir(),"afterhours-progressive-test-"));
+  const seeder=new WebTorrent({dht:false,tracker:false,lsd:false,natUpnp:false,natPmp:false,utp:false,webSeeds:false,utPex:false});
+  let pool,server;
+  t.after(async()=>{
+    if(server) {server.closeAllConnections();await new Promise(r=>server.close(r));}
+    await pool?.close();
+    await new Promise(r=>seeder.destroy(r));
+    await rm(dir,{recursive:true,force:true});
+  });
+  const filename=path.join(dir,"sample.mp4");
+  execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","testsrc2=s=640x360:r=24","-t","12","-an","-c:v","libx264","-preset","ultrafast","-b:v","4M","-minrate","4M","-maxrate","4M","-bufsize","4M","-x264-params","nal-hrd=cbr","-pix_fmt","yuv420p","-movflags","+faststart",filename]);
+  const bytes=await readFile(filename);
+  assert.ok(bytes.length>2_000_000);
+  const torrent=await new Promise((resolve,reject)=>{
+    seeder.once("error",reject);
+    seeder.seed(filename,{announce:[],private:true},resolve);
+  });
+  const secret="private-loopback-test".repeat(2);
+  pool=createSessionPool({open:(_id,signal)=>openReviewedStream(torrent.torrentFile,signal,{localPeer:"127.0.0.1:"+seeder.torrentPort})});
+  server=createStreamingServer({pool,catalogue:new Set(["generated-test"]),secret});
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  const url="http://127.0.0.1:"+server.address().port+"/video/generated-test";
+  for (const offset of [0,bytes.length-2048,1024]) {
+    const r=await fetch(url,{headers:{Authorization:"Bearer "+secret,Range:`bytes=${offset}-${offset+1023}`}});
+    assert.equal(r.status,206);
+    assert.equal(r.headers.get("content-range"),`bytes ${offset}-${offset+1023}/${bytes.length}`);
+    assert.deepEqual(Buffer.from(await r.arrayBuffer()),bytes.subarray(offset,offset+1024));
+  }
+});

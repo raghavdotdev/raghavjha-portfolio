@@ -192,7 +192,7 @@ export function Theater() {
 
         {/* middle */}
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center p-5 [&>*]:pointer-events-auto">
-          {w.error ? <Panel><h2 className="text-2xl">This is not playing</h2><p className="mt-2 text-ash">{w.error}</p><div className="mt-5 flex justify-center gap-3"><Button onClick={w.retry}>Try again</Button><Link href={base} className={btn("quiet")}>Pick another</Link></div></Panel>
+          {w.error ? <Panel><h2 className="text-2xl">This is not playing</h2><p className="mt-2 text-ash">{w.error}</p><div className="mt-5 flex justify-center gap-3"><Button onClick={w.retry}>Try again</Button><Link href={base} className={btn("quiet")}>Pick another</Link></div>{film?.provider === "reviewed_torrent" && <p className="mt-3 text-sm text-ash">Progressive playback depends on peers and format support. <Link href={`${base}/add`} className="underline text-blush">Use the import and conversion option</Link> for a more reliable source.</p>}</Panel>
           : w.waitingForFile ? <FilePicker film={film} onFile={w.setFile} />
           : w.needsTap ? <button onClick={w.tapIn} className="grid place-items-center gap-4" data-testid="tap-in"><span className="grid size-24 place-items-center rounded-full bg-rose text-ink shadow-[0_0_80px_rgb(232_137_154/0.55)]"><Play size={38} fill="currentColor" className="ml-1.5" /></span><span className="text-lg">{partner && wanted ? `${partner.display_name} pressed play. Tap to join.` : "Tap to start with sound"}</span></button>
           : playback.held && !w.stalled ? <Panel><Loader2 className="mx-auto mb-3 animate-spin text-rose" /><h2 className="text-xl" data-testid="waiting">Waiting for {partner?.display_name ?? "their screen"}</h2><p className="mt-1 text-ash">{partnerPresence?.status === "tap" ? "They need to tap play once." : partnerPresence?.status === "file" ? "They are choosing their file." : "Their connection is catching up."}</p><Button tone="quiet" className="mt-4" onClick={room.stopWaiting}>Keep watching without them</Button></Panel>
@@ -306,3 +306,4 @@ function FilePicker({ film, onFile }: { film: { title: string; duration_s: numbe
     </Panel>
   );
 }
+

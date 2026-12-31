@@ -1,12 +1,13 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import type { Playable, Source } from "./types";
-import { streamProviders, hasStorage } from "./env";
+import { streamProviders, hasStorage, reviewedStreamConfig } from "./env";
 import { MediaProviderRegistry, toPlayable, type MediaSource } from "./media-registry";
 import { signGet } from "./storage";
+import { isReviewedStream } from "./reviewed-stream";
 
 /** A source's row plus server-only columns. */
-export type SourceRow = Source & { provider_config: string | null };
+export type SourceRow = Source & { provider_config: string | null; rights_confirmed: boolean };
 
 export const archiveUrl = (item: string, file: string) =>
   `https://archive.org/download/${encodeURIComponent(item)}/${file.split("/").map(encodeURIComponent).join("/")}`;
@@ -25,6 +26,10 @@ const sizes = (s: SourceRow, url: (ref: string) => string): MediaSource[] => s.r
 export const mediaRegistry = new MediaProviderRegistry<SourceRow>()
   .register({ id: "bundled", name: "The built-in library", getSources: async (s) => one(s, s.ref) })
   .register({ id: "direct", name: "This link", getSources: async (s) => one(s, s.ref) })
+  .register({ id: "reviewed_torrent", name: "Reviewed progressive stream", getSources: async (s) => {
+    if (!reviewedStreamConfig() || !isReviewedStream(s)) throw new Error("Progressive playback is unavailable. Use the reviewed import option.");
+    return one(s, `/api/reviewed-stream/${s.id}`);
+  } })
   .register({
     id: "archive", name: "The Internet Archive",
     getSources: async (s) => sizes(s, (ref) => archiveUrl(s.ref, ref)),
@@ -68,3 +73,4 @@ export async function resolve(s: SourceRow): Promise<Playable> {
     })),
   };
 }
+

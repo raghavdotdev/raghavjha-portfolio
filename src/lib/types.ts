@@ -4,7 +4,7 @@ export type Rendition = { height: number; kbps: number; bytes?: number; ref?: st
 export type SubtitleRef = { lang: string; label: string; ref: string };
 export type Source = {
   id: string; room_id: string | null; title: string; year: number | null; synopsis: string;
-  provider: "bundled" | "direct" | "archive" | "storage" | "local" | "configured" | "managed";
+  provider: "bundled" | "direct" | "archive" | "storage" | "local" | "configured" | "managed" | "reviewed_torrent";
   kind: "mp4" | "hls" | "file"; ref: string; license: string; attribution: string;
   still: string | null; tmdb_id: number | null; media_type: "movie" | "tv" | null;
   duration_s: number | null; renditions: Rendition[]; subtitles: SubtitleRef[];
@@ -48,3 +48,4 @@ export type CatalogDetail = CatalogItem & {
   genres: string[]; runtime: number | null; tagline: string; cast: string[]; director: string | null;
   trailer: string | null; providers: { US: WatchProvider[]; IN: WatchProvider[]; link: string | null };
 };
+
