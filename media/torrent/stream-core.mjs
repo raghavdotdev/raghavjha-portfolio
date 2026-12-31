@@ -82,7 +82,7 @@ export function createStreamingServer({ pool, catalogue, secret, readTimeoutMs =
     const fail = (status, message) => { if (!res.headersSent) { res.statusCode = status; res.setHeader("Content-Type","text/plain; charset=utf-8"); res.end(message); } else res.destroy(); };
     if (!allowed(req.headers.authorization,secret)) return fail(401,"Unauthorized");
     if (req.method !== "GET" && req.method !== "HEAD") { res.setHeader("Allow","GET, HEAD"); return fail(405,"Method not allowed"); }
-    const match = /^\/(video|playback|hls)\/([a-z0-9-]+)(?:\/(index\.m3u8|segment-\d{5}\.ts))?$/.exec(req.url ?? "");
+    const match = /^\/(video|playback|hls)\/([a-z0-9-]+)(?:\/(index\.m3u8|v[01]\.m3u8|(?:v[01]-)?segment-\d{5}\.ts))?$/.exec(req.url ?? "");
     if (!match || !catalogue.has(match[2]) || (match[1] === "hls") !== !!match[3]) return fail(404,"Not found");
     if (inflight >= maxRequests) return fail(503,"Streaming capacity reached; try later");
     inflight++;

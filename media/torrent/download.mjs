@@ -35,6 +35,17 @@ export function pickVideo(files, requested, limit = MAX_BYTES) {
   return candidates[0];
 }
 
+/** Exact path pinned by a reviewed catalogue entry; never a client-supplied index. */
+export function pickReviewedVideo(files, reviewedFile, limit = MAX_BYTES) {
+  if (reviewedFile === undefined) return pickVideo(files, undefined, limit);
+  if (!reviewedFile || typeof reviewedFile.path !== "string" || !Number.isSafeInteger(reviewedFile.length) || reviewedFile.length <= 0 ||
+      reviewedFile.path.includes("\\") || reviewedFile.path.split("/").some(part => !part || part === "." || part === "..")) throw new Error("Invalid reviewed file pin.");
+  // Reuse the existing whole-torrent size/count checks and reject basename ambiguity.
+  const selected = pickVideo(files, reviewedFile.path, limit);
+  if (selected.path !== reviewedFile.path || selected.length !== reviewedFile.length) throw new Error("Reviewed file does not match its pin.");
+  return selected;
+}
+
 const close = (client) => new Promise((resolve) => client.destroy(() => resolve()));
 export const waitReady = (torrent, signal) => new Promise((resolve, reject) => {
   const stop = () => { cleanup(); reject(signal.reason); };
@@ -89,3 +100,4 @@ export async function downloadTorrent(input, dir, {
     await close(client);
   }
 }
+

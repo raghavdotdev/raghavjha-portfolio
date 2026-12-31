@@ -68,3 +68,14 @@ test("times out safely when there is no peer", { timeout: 10_000 }, async () => 
     await assert.rejects(downloadTorrent("magnet:?xt=urn:btih:" + "a".repeat(40), dir, { timeoutMs: 400, localPeer: "127.0.0.1:1" }), /timed out/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+
+test("reviewed multi-file selection checks exact path and size", async () => {
+  const {pickReviewedVideo}=await import("./download.mjs");
+  const files=[{name:"episode.mp4",path:"series/episode.mp4",length:100},{name:"extras.mp4",path:"series/extras.mp4",length:20}];
+  assert.equal(pickReviewedVideo(files,{path:"series/episode.mp4",length:100}),files[0]);
+  assert.throws(()=>pickReviewedVideo(files,{path:"episode.mp4",length:100}),/pin/);
+  assert.throws(()=>pickReviewedVideo(files,{path:"series/episode.mp4",length:99}),/pin/);
+  assert.throws(()=>pickReviewedVideo(files,undefined),/single video/);
+  assert.throws(()=>pickReviewedVideo(files,{path:"../episode.mp4",length:100}),/pin/);
+});

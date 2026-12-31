@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableSources, imdbIdentifier, parseMediaIdentifier, type AvailabilityRow } from "@/lib/media-identifiers";
+import { availableSources, imdbIdentifier, parseEpisodeIdentifier, parseMediaIdentifier, type AvailabilityRow } from "@/lib/media-identifiers";
 
 const room = "room-1";
 const media = parseMediaIdentifier("movie", "42")!;
@@ -32,4 +32,10 @@ describe("media identifiers and room availability", () => {
     expect(JSON.stringify(sources)).not.toContain("private");
     expect(availableSources([], media, room)).toEqual([]);
   });
+});
+
+
+it("identifies episodes without treating their series as a playable copy", () => {
+  expect(parseEpisodeIdentifier("42","0","1")).toEqual({namespace:"tmdb",type:"episode",seriesId:42,season:0,episode:1});
+  for (const [id,s,e] of [["42","-1","1"],["42","01","1"],["42","1","0"],["42","1","1e2"],["2147483648","1","1"]]) expect(parseEpisodeIdentifier(id,s,e)).toBeNull();
 });

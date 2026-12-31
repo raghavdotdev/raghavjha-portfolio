@@ -1,5 +1,5 @@
 import "server-only";
-import type { CatalogDetail, CatalogItem, WatchProvider } from "./types";
+import type { CatalogDetail, CatalogItem, CatalogEpisode, WatchProvider } from "./types";
 import { imdbIdentifier } from "./media-identifiers";
 
 const BASE = process.env.TMDB_BASE_URL || "https://api.themoviedb.org/3";
@@ -79,6 +79,7 @@ export async function detail(type: "movie" | "tv", id: number): Promise<CatalogD
   const crew = (d.credits?.crew ?? []) as { job: string; name: string }[];
   return {
     ...slim(d, type)!, imdb_id: imdbIdentifier(d.external_ids?.imdb_id ?? d.imdb_id), overview: d.overview ?? "", tagline: d.tagline ?? "",
+    seasons: type === "tv" ? (d.seasons ?? []).filter((s: Raw) => Number.isInteger(s.season_number) && Number(s.season_number) >= 0).map((s: Raw) => ({ number: s.season_number, name: String(s.name ?? ""), episodeCount: Number(s.episode_count) || 0 })) : undefined,
     genres: (d.genres ?? []).map((g: { name: string }) => g.name),
     runtime: d.runtime ?? d.episode_run_time?.[0] ?? null,
     cast: (d.credits?.cast ?? []).slice(0, 6).map((c: { name: string }) => c.name),
@@ -86,4 +87,19 @@ export async function detail(type: "movie" | "tv", id: number): Promise<CatalogD
     trailer: (yt.find((v) => v.official) ?? yt[0])?.key ?? null,
     providers: { US: region("US"), IN: region("IN"), link: d["watch/providers"]?.results?.US?.link ?? d["watch/providers"]?.results?.IN?.link ?? null },
   };
+}
+
+
+function slimEpisode(d: Raw): CatalogEpisode {
+  return { id: d.id, season: Number(d.season_number), number: Number(d.episode_number), name: String(d.name ?? ""), overview: String(d.overview ?? ""), runtime: typeof d.runtime === "number" ? d.runtime : null, airDate: typeof d.air_date === "string" ? d.air_date : null,
+    imdbId: imdbIdentifier((d.external_ids as { imdb_id?: unknown } | undefined)?.imdb_id) };
+}
+export async function season(id: number, number: number): Promise<{ episodes: CatalogEpisode[] }> {
+  const d = await get(`/tv/${id}/season/${number}`);
+  return { episodes: (d.episodes ?? []).filter((e: Raw) => e.season_number === number && Number.isInteger(e.episode_number) && Number(e.episode_number) > 0).map(slimEpisode) };
+}
+export async function episode(id: number, season: number, episode: number): Promise<CatalogEpisode> {
+  const d = await get(`/tv/${id}/season/${season}/episode/${episode}`, { append_to_response: "external_ids" });
+  if (d.season_number !== season || d.episode_number !== episode) throw new TmdbError(502, "TMDB returned a different episode.");
+  return slimEpisode(d);
 }

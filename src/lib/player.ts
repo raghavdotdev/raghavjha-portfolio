@@ -9,9 +9,10 @@ export type PlayerSnapshot = {
   status: "idle" | "loading" | "ready" | "error"; error: string | null; reconnecting: boolean;
   levels: { height: number; kbps: number }[]; quality: Quality; activeHeight: number | null;
   audioTracks: { id: number; label: string }[]; audioTrack: number;
+  growing: boolean; publishedEnd: number | null;
 };
 export const PLAYER_IDLE: PlayerSnapshot = {
-  status: "idle", error: null, reconnecting: false, levels: [], quality: "auto", activeHeight: null, audioTracks: [], audioTrack: -1,
+  status: "idle", error: null, reconnecting: false, levels: [], quality: "auto", activeHeight: null, audioTracks: [], audioTrack: -1, growing: false, publishedEnd: null,
 };
 
 const languageName = (code?: string) => {
@@ -54,6 +55,7 @@ export class Player {
       if (this.resumeAt > 0 && Math.abs(video.currentTime - this.resumeAt) > 0.5) video.currentTime = this.resumeAt;
       this.set({ status: "ready", activeHeight: this.snapshot.activeHeight ?? (video.videoHeight || null) });
     });
+    on("ended", () => { if (!this.hls && this.snapshot.growing) this.set({ growing: false }); });
     on("progress", () => { this.lastProgress = Date.now(); this.meterFile(); });
     on("canplay", () => { if (!this.hls) { this.attempts = 0; this.set({ reconnecting: false }); } });
     on("error", () => { if (!this.hls && this.src) this.recoverFile(); });
@@ -76,7 +78,7 @@ export class Player {
     this.unload();
     const token = ++this.token;
     this.src = src; this.lowData = o.lowData; this.resumeAt = o.startAt; this.lastProgress = Date.now();
-    this.set({ ...PLAYER_IDLE, status: "loading", quality: o.quality });
+    this.set({ ...PLAYER_IDLE, status: "loading", quality: o.quality, growing: src.kind === "hls" && src.url.startsWith("/api/reviewed-hls/") });
     if (src.kind === "file") {
       if (!o.file) return;
       this.objectUrl = URL.createObjectURL(o.file);
@@ -110,7 +112,10 @@ export class Player {
       this.applyHlsQuality(this.snapshot.quality, true);
       hls.startLoad(this.resumeAt);
     });
-    hls.on(Hls.Events.LEVEL_LOADED, () => { if (this.snapshot.status === "loading") this.set({ status: "ready" }); });
+    hls.on(Hls.Events.LEVEL_LOADED, (_, event) => {
+      if (src.url.startsWith("/api/reviewed-hls/")) this.set({ growing: event.details.live, publishedEnd: event.details.edge });
+      if (this.snapshot.status === "loading") this.set({ status: "ready" });
+    });
     hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => this.set({ activeHeight: this.labels[d.level] ?? null }));
     const tracks = () => this.set({
       audioTracks: hls.audioTracks.map((t, i) => ({ id: i, label: languageName(t.lang) ?? t.name ?? `Track ${i + 1}` })), audioTrack: hls.audioTrack,
@@ -233,3 +238,4 @@ export class Player {
   }
   destroy() { this.token++; this.unload(); this.off.forEach((f) => f()); clearInterval(this.stallTimer); }
 }
+

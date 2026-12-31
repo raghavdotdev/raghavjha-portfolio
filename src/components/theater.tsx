@@ -45,7 +45,7 @@ export function Theater() {
 
   const partnerInside = Boolean(partnerPresence && partnerPresence.status !== "lobby");
   const wanted = playback.playing;
-  const ended = !wanted && time.duration > 0 && playback.position >= time.duration - 1.5;
+  const ended = !w.snap.growing && !wanted && time.duration > 0 && playback.position >= time.duration - 1.5;
 
   // ── "Play" on a film page means play: start as soon as both screens can ──
   const [auto, setAuto] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).has("play"));
@@ -86,11 +86,11 @@ export function Theater() {
     const t = setInterval(() => {
       let loaded = 0;
       for (let i = 0; i < video.buffered.length; i++) if (video.buffered.start(i) <= video.currentTime + 0.5) loaded = Math.max(loaded, video.buffered.end(i));
-      const duration = Number.isFinite(video.duration) ? video.duration : film?.duration_s ?? 0;
+      const duration = w.snap.growing ? (w.snap.publishedEnd ?? (video.seekable.length ? video.seekable.end(video.seekable.length - 1) : 0)) : Number.isFinite(video.duration) ? video.duration : film?.duration_s ?? 0;
       setTime({ now: video.readyState > 0 ? video.currentTime : expectedPosition(playback, serverNow()), duration, loaded });
     }, 500);
     return () => clearInterval(t);
-  }, [video, film, playback, serverNow]);
+  }, [video, film, playback, serverNow, w.snap.growing, w.snap.publishedEnd]);
 
   // ── volume, and stepping back when someone speaks ─────────────────────
   const target = muted ? 0 : volume * (duck && room.speaking ? 0.3 : 1);
@@ -210,7 +210,8 @@ export function Theater() {
 
         {/* bottom */}
         <motion.div animate={{ opacity: showControls ? 1 : 0, y: showControls ? 0 : 12 }} transition={{ duration: 0.3 }} className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-16 sm:px-5 ${showControls ? "" : "pointer-events-none"}`}>
-          <input type="range" min={0} max={time.duration || 1} step={0.1} value={at} aria-label="Position" aria-valuetext={`${clock(at)} of ${clock(time.duration)}`} disabled={!time.duration} className="bar"
+          {w.snap.growing && <p className="mb-1 text-xs text-ash">Converting live · seeking is available through published video only.</p>}
+          <input type="range" min={0} max={Math.max(0, time.duration - (w.snap.growing ? 0.2 : 0)) || 1} step={0.1} value={at} aria-label="Position" aria-valuetext={`${clock(at)} of ${clock(time.duration)}`} disabled={!time.duration} className="bar"
             style={{ "--fill": `${(at / (time.duration || 1)) * 100}%`, "--load": `${(time.loaded / (time.duration || 1)) * 100}%` } as React.CSSProperties}
             onChange={(e) => { setScrub(+e.target.value); wake(); }}
             onPointerUp={(e) => { const p = +e.currentTarget.value; void command("seek", { position: p }).then(() => setScrub(null)); }}

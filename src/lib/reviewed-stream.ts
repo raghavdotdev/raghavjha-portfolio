@@ -95,7 +95,7 @@ export async function reviewedPlaybackMode(source: SourceRow, request: typeof fe
   throw new Error("The private streaming worker is unavailable. Try again or import and convert.");
 }
 
-const isHlsAsset = (value: string) => value === "index.m3u8" || /^segment-\d{5}\.ts$/.test(value);
+const isHlsAsset = (value: string) => /^(?:index\.m3u8|v[01]\.m3u8|(?:v[01]-)?segment-\d{5}\.ts)$/.test(value);
 export async function relayReviewedHls(source: SourceRow, asset: string, req: Request, request: typeof fetch = fetch) {
   if (!isReviewedStream(source) || !isHlsAsset(asset)) return failure(404, "Not found", req.method);
   const config = reviewedStreamConfig();
@@ -116,7 +116,7 @@ export async function relayReviewedHls(source: SourceRow, asset: string, req: Re
     return failure(status, "Converted media unavailable; try again or use the import option.", req.method);
   };
   if (upstream.status !== 200) return reject(upstream.status === 404 ? 404 : 503);
-  const playlist = asset === "index.m3u8";
+  const playlist = asset.endsWith(".m3u8");
   const type = playlist ? "application/vnd.apple.mpegurl" : "video/mp2t";
   const length = Number(upstream.headers.get("content-length"));
   if (upstream.headers.get("content-type") !== type || !Number.isSafeInteger(length) ||
@@ -141,6 +141,6 @@ export async function relayReviewedHls(source: SourceRow, asset: string, req: Re
   const bytes = Buffer.concat(data);
   const text = bytes.toString("utf8");
   if (bytes.length !== length || !text.startsWith("#EXTM3U") || text.split(/\r?\n/).some(line =>
-      line && (line.startsWith("#") ? /URI\s*=/i.test(line) : !/^segment-\d{5}\.ts$/.test(line)))) return failure(502,"Invalid playlist",req.method);
+      line && (line.startsWith("#") ? /URI\s*=/i.test(line) : !(asset === "index.m3u8" ? /^(?:v[01]\.m3u8|segment-\d{5}\.ts)$/ : new RegExp("^"+asset.slice(0,2)+"-segment-\\d{5}\\.ts$")).test(line)))) return failure(502,"Invalid playlist",req.method);
   return new Response(bytes,{headers:out});
 }

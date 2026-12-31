@@ -98,14 +98,15 @@ export function useWatch(video: HTMLVideoElement | null, source: Source | null) 
     const v = el.current, st = state.current, c = s.current;
     if (!v || !st.source_id || c.ready !== st.source_id) return;
     const now = serverNow();
-    const duration = Number.isFinite(v.duration) ? v.duration : 0;
+    const growing = player.current?.snapshot.growing === true;
+    const duration = growing ? (player.current?.snapshot.publishedEnd ?? (Number.isFinite(v.duration) ? v.duration : 0)) : Number.isFinite(v.duration) ? v.duration : 0;
     const target = Math.max(0, expectedPosition(st, now));
     const wanted = st.playing && !st.held;
-    const atEnd = duration > 0 && target >= duration - 0.15;
+    const atEnd = !growing && duration > 0 && target >= duration - 0.15;
 
     // 1. Can this screen keep playing?
     const ahead = bufferedAhead(v);
-    const nearEnd = duration > 0 && v.currentTime + ahead >= duration - 0.5;
+    const nearEnd = !growing && duration > 0 && v.currentTime + ahead >= duration - 0.5;
     const comfortable = !c.needsTap && !v.seeking && v.readyState >= 3 && (v.readyState === 4 || ahead >= 3 || nearEnd);
     const starved = v.readyState < 3 || c.needsTap;
     if (starved && !atEnd) c.notReadySince ||= Date.now(); else c.notReadySince = 0;
@@ -121,6 +122,11 @@ export function useWatch(video: HTMLVideoElement | null, source: Source | null) 
       return;
     }
     if (!duration) return;
+    // Do not seek to an ungenerated segment or report the growing edge as a completed film.
+    if (growing && target >= duration - 0.15) {
+      if (!c.stalled) { c.stalled = true; setStalled(true); report(true, v.currentTime); }
+      return;
+    }
 
     // 3. Paused or waiting: sit exactly on the shared frame.
     if (!wanted || now < Date.parse(st.effective_at) - 20) {
@@ -178,8 +184,13 @@ export function useWatch(video: HTMLVideoElement | null, source: Source | null) 
     set("play", () => void command("play"));
     set("pause", () => void command("pause", { position: at() }));
     set("seekbackward", () => void command("seek", { position: Math.max(0, at() - 10) }));
-    set("seekforward", () => void command("seek", { position: at() + 10 }));
-    set("seekto", (d) => d.seekTime != null && void command("seek", { position: d.seekTime }));
+    const seek = (position: number) => {
+      const p = player.current?.snapshot;
+      const edge = p?.publishedEnd ?? (Number.isFinite(video.duration) ? video.duration : 0);
+      if (!p?.growing || (edge > 0 && position < edge)) void command("seek", {position});
+    };
+    set("seekforward", () => seek(at() + 10));
+    set("seekto", (d) => { if (d.seekTime != null) seek(d.seekTime); });
     return () => {
       video.removeEventListener("pause", paused);
       (["play", "pause", "seekbackward", "seekforward", "seekto"] as const).forEach((a) => set(a, null));
@@ -205,6 +216,7 @@ export function useWatch(video: HTMLVideoElement | null, source: Source | null) 
   const leads = !partnerWatching || !room.partner || room.meId < room.partner.id;
   const save = useCallback(() => {
     if (!video || !sourceId || !(video.duration > 0) || s.current.ready !== sourceId) return;
+    if (player.current?.snapshot.growing) return; // The eventual film duration is not known yet.
     const position = Math.min(video.duration, expectedPosition(state.current, serverNow()));
     if (position < 5) return;
     void supabase().rpc("save_progress", { p_room: roomId, p_source: sourceId, p_position: position, p_duration: video.duration, p_together: partnerWatching }).then(() => {});
@@ -234,3 +246,4 @@ export function useWatch(video: HTMLVideoElement | null, source: Source | null) 
     },
   };
 }
+

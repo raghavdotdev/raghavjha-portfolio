@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useData } from "@/lib/data-usage";
 import { runtime } from "@/lib/format";
-import type { CatalogDetail, WatchProvider } from "@/lib/types";
+import type { CatalogDetail, CatalogEpisode, WatchProvider } from "@/lib/types";
 import { backdrop, NoCatalogue, poster, sourceFor, useTmdb, WatchlistButton } from "./cards";
 import { useRoom } from "./room-provider";
 import { useBase, useFeatures } from "./shell";
@@ -45,6 +45,7 @@ export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
             {d.trailer && <Button tone="quiet" onClick={() => setTrailer(true)}><Clapperboard size={18} />Trailer</Button>}
           </div>
           <p className="mt-6 max-w-prose text-lg leading-relaxed">{d.overview || "No description yet."}</p>
+          {d.media_type === "tv" && !!d.seasons?.length && <EpisodeBrowser key={d.tmdb_id} title={d} />}
           <dl className="mt-6 space-y-2 text-ash">{d.director && <div><dt className="inline">By </dt><dd className="inline text-cream">{d.director}</dd></div>}{d.cast.length > 0 && <div><dt className="inline">With </dt><dd className="inline text-cream">{d.cast.join(", ")}</dd></div>}</dl>
         </div>
         <aside className="glass h-fit rounded-3xl p-6">
@@ -71,4 +72,30 @@ export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
 }
 function Providers({ where, list }: { where: string; list: WatchProvider[] }) {
   return <p className="border-t border-blush/8 py-2.5 text-sm"><span className="block text-ash">{where}</span>{list.length ? list.map((p) => `${p.name} (${VERB[p.type].toLowerCase()})`).join(", ") : "Not listed"}</p>;
+}
+
+
+function EpisodeBrowser({ title }: { title: CatalogDetail }) {
+  const seasons = title.seasons ?? [];
+  const [season, setSeason] = useState(seasons.find(s => s.number === 1)?.number ?? seasons[0].number);
+  const [selected, setSelected] = useState<number | null>(null);
+  const { data, error, loading, retry } = useTmdb<{ episodes: CatalogEpisode[] }>(`season?id=${title.tmdb_id}&season=${season}`);
+  const detail = useTmdb<CatalogEpisode>(selected === null ? null : `episode?id=${title.tmdb_id}&season=${season}&episode=${selected}`);
+  return <section className="mt-8 space-y-3">
+    <h2 className="text-2xl">Episodes</h2>
+    <label className="block text-ash">Season <select className="ml-2 rounded-lg border border-blush/20 bg-ink p-2 text-cream" value={season} onChange={e => { setSeason(Number(e.target.value)); setSelected(null); }}>
+      {seasons.map(s => <option key={s.number} value={s.number}>{s.name || `Season ${s.number}`}</option>)}
+    </select></label>
+    {loading && <p role="status">Loading episodes…</p>}
+    {error && <p>{error} <Button tone="quiet" onClick={retry}>Retry</Button></p>}
+    {data?.episodes.map(e => <div key={e.id} className="glass rounded-xl p-3">
+      <button className="w-full text-left" aria-expanded={selected === e.number} onClick={() => setSelected(selected === e.number ? null : e.number)}>{e.number}. {e.name} {e.runtime ? <span className="text-ash">· {e.runtime} min</span> : null}</button>
+      {selected === e.number && <div className="mt-2 text-sm text-ash"><p>{detail.data?.overview || e.overview || "No description yet."}</p>
+        {e.airDate && <p>{e.airDate}</p>}{detail.data?.imdbId && <p>IMDb: {detail.data.imdbId}</p>}
+        {detail.error && <p>{detail.error} <Button tone="quiet" onClick={detail.retry}>Retry</Button></p>}
+        <p className="mt-2">Episode metadata only. Playback requires a separately authorized episode copy.</p>
+      </div>}
+    </div>)}
+    {data?.episodes.length === 0 && <p>No episodes listed.</p>}
+  </section>;
 }

@@ -2,14 +2,14 @@ import WebTorrent from "webtorrent";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PrivateStore, pickVideo, waitReady } from "./download.mjs";
+import { PrivateStore, pickReviewedVideo, waitReady } from "./download.mjs";
 import { StreamProblem } from "./stream-core.mjs";
 import { probeMp4 } from "./stream-probe.mjs";
 import { startProgressiveHls } from "./stream-transcode.mjs";
 
 const MAX_BYTES = 2_000_000_000;
 /** Only called with a pinned reviewed-catalogue magnet from the private CLI. */
-export async function openReviewedStream(magnet,signal,{localPeer, transcode = false} = {}) {
+export async function openReviewedStream(magnet,signal,{localPeer, transcode = false, reviewedFile} = {}) {
   const dir = await mkdtemp(path.join(tmpdir(),"afterhours-stream-"));
   let client, closing, conversion;
   const abort = new AbortController();
@@ -32,11 +32,11 @@ export async function openReviewedStream(magnet,signal,{localPeer, transcode = f
     torrent.on("error",fail);
     if (localPeer) torrent.once("infoHash", () => torrent.addPeer(localPeer));
     await waitReady(torrent,AbortSignal.any([combined,AbortSignal.timeout(45_000)]));
-    const file = pickVideo(torrent.files,undefined,MAX_BYTES);
+    const file = pickReviewedVideo(torrent.files,reviewedFile,MAX_BYTES);
     const direct = await probeMp4(file,combined);
     if (!direct) {
       if (!transcode) throw new StreamProblem(415,"This edition needs the existing download and conversion workflow");
-      conversion = await startProgressiveHls(file,path.join(dir,"hls"),combined);
+      conversion = await startProgressiveHls(file,path.join(dir,"hls"),combined,{adaptive:true});
       if (combined.aborted) { await conversion.close(); throw combined.reason; }
       return { ...conversion, close: async () => { signal.removeEventListener("abort",stop); await close(); } };
     }

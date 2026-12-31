@@ -132,3 +132,18 @@ it("validates HLS assets and never forwards user paths, foreign playlist URIs, o
   expect((await HLS_GET(req(),{params:Promise.resolve({id:source.id,asset:"segment-00000.ts"})})).status).toBe(404);
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+it("accepts adaptive manifests and rejects cross-variant and external paths", async () => {
+  vi.stubEnv("AFTERHOURS_LIVE_TRANSCODE","1");
+  const fetcher=vi.fn<typeof fetch>();
+  const response=(body:string)=>new Response(body,{headers:{"Content-Type":"application/vnd.apple.mpegurl","Content-Length":String(body.length)}});
+  for (const [asset,body,status] of [
+    ["index.m3u8","#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=550000\nv0.m3u8\n",200],
+    ["v1.m3u8","#EXTM3U\n#EXTINF:4,\nv1-segment-00000.ts\n",200],
+    ["v1.m3u8","#EXTM3U\n#EXTINF:4,\nv0-segment-00000.ts\n",502],
+    ["index.m3u8","#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=550000\nhttps://example.org/v0.m3u8\n",502],
+  ] as const) {
+    fetcher.mockResolvedValueOnce(response(body));
+    expect((await relayReviewedHls(source,asset,req(),fetcher)).status).toBe(status);
+  }
+});

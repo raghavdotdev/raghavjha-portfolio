@@ -11,6 +11,14 @@ export function imdbIdentifier(value: unknown): string | null {
   return typeof value === "string" && /^tt[0-9]{7,12}$/.test(value) ? value : null;
 }
 
+export type EpisodeIdentifier = { namespace: "tmdb"; type: "episode"; seriesId: number; season: number; episode: number };
+const ordinal = (value: unknown, min: number) => typeof value === "string" && /^(0|[1-9][0-9]{0,3})$/.test(value) && Number(value) >= min ? Number(value) : null;
+export function parseEpisodeIdentifier(id: unknown, season: unknown, episode: unknown): EpisodeIdentifier | null {
+  const series = parseMediaIdentifier("tv", id);
+  const s = ordinal(season, 0), e = ordinal(episode, 1);
+  return series && s !== null && e !== null ? { namespace: "tmdb", type: "episode", seriesId: series.id, season: s, episode: e } : null;
+}
+
 export type AvailabilityRow = Pick<Source,
   "id" | "room_id" | "tmdb_id" | "media_type" | "title" | "status" | "provider" | "kind" | "renditions" | "duration_s"
 > & { rights_confirmed: boolean };
@@ -31,3 +39,4 @@ export function availableSources(rows: AvailabilityRow[], media: MediaIdentifier
       qualities: [...new Set(row.renditions.map(r => r.height).filter(h => Number.isInteger(h) && h > 0))].sort((a, b) => a - b),
     }));
 }
+

@@ -54,5 +54,9 @@ test("selects the live HLS conversion path for a reviewed test MKV from a loopba
   assert.equal(session.mode,"hls");
   const playlist=await session.asset("index.m3u8",abort.signal);
   assert.match(playlist.body.toString(),/#EXTM3U/);
-  assert.match(playlist.body.toString(),/segment-00000\.ts/);
+  assert.match(playlist.body.toString(),/v0\.m3u8/);
+  for(const variant of ["v0","v1"]){
+    const media=await session.asset(variant+".m3u8",abort.signal);
+    assert.match(media.body.toString(),new RegExp(variant+"-segment-00000\\.ts"));
+  }
 });

@@ -43,8 +43,11 @@ export type CatalogItem = {
   poster: string | null; backdrop: string | null; rating: number | null; overview: string; lang: string;
 };
 export type WatchProvider = { name: string; type: "stream" | "rent" | "buy" | "free" };
+export type CatalogSeason = { number: number; name: string; episodeCount: number };
+export type CatalogEpisode = { id: number; season: number; number: number; name: string; overview: string; runtime: number | null; airDate: string | null; imdbId: string | null };
 export type CatalogDetail = CatalogItem & {
   imdb_id?: string | null;
+  seasons?: CatalogSeason[];
   genres: string[]; runtime: number | null; tagline: string; cast: string[]; director: string | null;
   trailer: string | null; providers: { US: WatchProvider[]; IN: WatchProvider[]; link: string | null };
 };

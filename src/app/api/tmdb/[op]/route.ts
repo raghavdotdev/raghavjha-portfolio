@@ -5,7 +5,12 @@ import * as tmdb from "@/lib/tmdb";
 
 const type = z.enum(["movie", "tv"]).default("movie");
 const page = z.coerce.number().int().min(1).max(500).default(1);
+const id = z.string().regex(/^[1-9][0-9]{0,9}$/).transform(Number).pipe(z.number().int().max(2147483647));
+const season = z.string().regex(/^(0|[1-9][0-9]{0,3})$/).transform(Number);
+const episode = z.string().regex(/^[1-9][0-9]{0,3}$/).transform(Number);
 const ops = {
+  season: { schema: z.object({ id, season }), run: (o: { id: number; season: number }) => tmdb.season(o.id, o.season) },
+  episode: { schema: z.object({ id, season, episode }), run: (o: { id: number; season: number; episode: number }) => tmdb.episode(o.id, o.season, o.episode) },
   trending: { schema: z.object({}), run: () => tmdb.trending() },
   discover: {
     schema: z.object({
@@ -37,3 +42,4 @@ export const GET = handler(async (req: Request, { params }: { params: Promise<{ 
     throw e;
   }
 });
+

@@ -62,3 +62,27 @@ test("publishes playable HLS segments before an original MKV input completes",{t
 test("rejects unsupported container names and never accepts a URL as input",async()=>{
   await assert.rejects(startProgressiveHls({name:"file.avi"},"unused",new AbortController().signal),/format/);
 });
+
+test("adaptive conversion publishes two playable variants before input ends",{timeout:45000},async t=>{
+  const dir=await mkdtemp(path.join(tmpdir(),"afterhours-adaptive-test-"));
+  let release,session;
+  const gate=new Promise(r=>{release=r;});
+  t.after(async()=>{release();await session?.close();await rm(dir,{recursive:true,force:true});});
+  const filename=path.join(dir,"source.mkv");
+  execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","testsrc2=s=640x360:r=24","-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t","24","-c:a","aac","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-cluster_time_limit","1000",filename]);
+  const bytes=await readFile(filename);
+  let ended=false;
+  const file={name:"source.mkv",length:bytes.length,createReadStream:()=>Readable.from((async function*(){yield bytes.subarray(0,Math.floor(bytes.length*.8));await gate;yield bytes.subarray(Math.floor(bytes.length*.8));ended=true;})())};
+  session=await startProgressiveHls(file,path.join(dir,"hls"),new AbortController().signal,{adaptive:true,firstSegmentMs:20000});
+  const master=String((await session.asset("index.m3u8",new AbortController().signal)).body);
+  assert.match(master,/RESOLUTION=426x240/);assert.match(master,/RESOLUTION=640x360/);
+  for(const n of [0,1]){
+    const playlist=String((await session.asset(`v${n}.m3u8`,new AbortController().signal)).body);
+    assert.match(playlist,/#EXT-X-PLAYLIST-TYPE:EVENT/);
+    const name=playlist.match(new RegExp(`^v${n}-segment-\\d{5}\\.ts$`,"m"))?.[0];assert.ok(name);
+    execFileSync("ffmpeg",["-v","error","-i",path.join(dir,"hls",name),"-f","null","-"]);
+  }
+  assert.equal(ended,false);
+  await assert.rejects(session.asset("../bad",new AbortController().signal),/Not found/);
+  release();
+});
