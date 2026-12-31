@@ -10,7 +10,7 @@ export { cleanMagnet, torrentInput, MAX_BYTES } from "./input.mjs";
 const VIDEO = /\.(mp4|mkv|mov|webm|avi|m4v|mpg|mpeg|ts)$/i;
 
 // Do not use a torrent's attacker-controlled filenames as filesystem paths.
-class PrivateStore extends FSChunkStore {
+export class PrivateStore extends FSChunkStore {
   constructor(pieceLength, opts) {
     super(pieceLength, { ...opts, addUID: false, files: opts.files.map((file, i) => ({
       path: `part-${i}`, length: file.length, offset: file.offset,
@@ -36,7 +36,7 @@ export function pickVideo(files, requested, limit = MAX_BYTES) {
 }
 
 const close = (client) => new Promise((resolve) => client.destroy(() => resolve()));
-const waitReady = (torrent, signal) => new Promise((resolve, reject) => {
+export const waitReady = (torrent, signal) => new Promise((resolve, reject) => {
   const stop = () => { cleanup(); reject(signal.reason); };
   const ready = () => { cleanup(); resolve(); };
   function cleanup() { signal.removeEventListener("abort", stop); torrent.off("ready", ready); }
