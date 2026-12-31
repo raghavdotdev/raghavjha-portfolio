@@ -50,11 +50,11 @@ export function AddonManager({ room }: { room: string }) {
   return <div className="mt-7 border-t border-blush/12 pt-6">
     <h3 className="mb-2 text-xl">Approved add-ons</h3>
     <p className="text-sm text-ash">Add an administrator-approved Stremio manifest to this room. Only services authorized by the server operator are accepted.</p>
-    {result?.configured === 0 && <p className="mt-3 text-sm text-ash">No providers have been approved on this server yet.</p>}
+    {result?.configured === 0 && <p className="mt-3 text-sm text-ash">No providers have been approved on this server yet. You can submit a link to check its approval status.</p>}
     <form className="mt-4 space-y-3" onSubmit={add}>
       <label className="block"><span className="mb-1 block text-sm text-ash">Add-on manifest link</span><input type="text" inputMode="url" className="field" placeholder="HTTPS or Stremio manifest link" value={link} onChange={e => setLink(e.target.value)} maxLength={2000} required /></label>
       <label className="flex items-start gap-2 text-sm text-ash"><input type="checkbox" checked={rights} onChange={e => setRights(e.target.checked)} required className="mt-1" />I have permission to use this provider and its media.</label>
-      <Button busy={busy} disabled={!link.trim() || !rights || !result?.configured}>Add approved add-on</Button>
+      <Button busy={busy} disabled={!link.trim() || !rights}>Add approved add-on</Button>
     </form>
     <p role="status" aria-live="polite" className="mt-3 text-sm text-ash">{status}</p>
     <div className="mt-3 space-y-2">
