@@ -9,12 +9,13 @@ import { supabase } from "@/lib/supabase/client";
 import { useRoom } from "./room-provider";
 import { useBase, useFeatures } from "./shell";
 import { Button } from "./ui";
+import { TorrentRequests } from "./torrent-requests";
 
 type Mode = "link" | "archive" | "upload" | "local" | "provider";
 
 export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }: { title: string; year: number | null; tmdb: number | null; type: "movie" | "tv"; initialArchive?: boolean }) {
   const { room, meId, refresh } = useRoom();
-  const { storage, providers } = useFeatures();
+  const { storage, providers, admin } = useFeatures();
   const router = useRouter();
   const base = useBase();
   const [mode, setMode] = useState<Mode>(initialArchive ? "archive" : "link");
@@ -145,6 +146,7 @@ export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }:
         {busy === "Uploading" && <div className="h-2 overflow-hidden rounded-full bg-blush/12"><i className="block h-full bg-rose transition-[width]" style={{ width: `${progress * 100}%` }} /></div>}
         <Button busy={!!busy} disabled={mode === "upload" && !storage}>{busy ? `${busy}${busy === "Uploading" ? ` ${Math.round(progress * 100)}%` : ""}` : "Add to our room"}</Button>
       </form>
+      {admin && room.owner_id === meId && <TorrentRequests />}
     </div>
   );
 }

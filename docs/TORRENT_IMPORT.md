@@ -36,7 +36,7 @@ node media/torrent/import.mjs --find "Sintel"
 node --env-file=.env.worker media/torrent/import.mjs --room ROOM_UUID --catalog sintel --confirm-rights
 ```
 
-The last command selects the reviewed edition, fills its title and attribution, and queues it for the same private HLS conversion workflow. An optional `--tmdb ID` associates it with a catalogue movie; verify the match yourself. `--confirm-rights` is still required. This is an operator CLI, not a browser import button. New curated entries should be reviewed against an explicit rights-holder licence and exact published infohash before adding them; do not use the film title alone as evidence of rights.
+The last command selects the reviewed edition, fills its title and attribution, and queues it for the same private HLS conversion workflow. An optional `--tmdb ID` associates it with a catalogue movie; verify the match yourself. `--confirm-rights` is still required. The private CLI also remains available independently of the browser request queue. New curated entries should be reviewed against an explicit rights-holder licence and exact published infohash before adding them; do not use the film title alone as evidence of rights.
 
 ## Import
 
@@ -77,3 +77,18 @@ If a download fails or has no peers, the room is not changed. If a queue request
 ## Security review status
 
 The downloader runs in a separate child process with a small environment allowlist: it does not inherit the Supabase service role or storage credentials. This is not a complete filesystem or network sandbox. The current npm audit flags a high-severity transitive advisory in the WebTorrent tracker dependency chain (GHSA-2p57-rm9w-gvfp); there is no compatible automatic fix in the installed dependency set. The importer does not run a tracker server, does not expose an HTTP listener, and accepts no web requests. Keep this feature local, use only trusted authorized descriptors, firewall access to sensitive internal services, and review/update dependencies before exposing any service or deploying to a shared server.
+
+## Website requests for reviewed films
+
+Apply `20261231000001_torrent_requests.sql` after the existing torrent import migration. Once the website is deployed, confirmed administrators who own a room can use **Add a film → Torrent library** to request one of the three reviewed films. The database permits only fixed catalogue IDs, not URLs or magnets. A repeated request returns the same active ID. Other room members can watch through the normal player when conversion is complete.
+
+On a trusted private operator computer with the existing worker environment, install the dependencies as above and run both processes in separate terminals:
+
+```bash
+node --env-file=.env.worker media/torrent/queue-worker.mjs
+node --env-file=.env.worker media/worker.mjs
+```
+
+Use `--once` on either command to drain its current queue and exit. Running the torrent queue worker authorizes it to process the fixed, reviewed catalogue when an eligible room administrator confirms rights. Do not start it on Vercel or an internet-facing server. It inherits the existing dependency advisory; keep the process private and isolated. No arbitrary third-party URLs or download requests are accepted. The page polls every five seconds: queued, importing, converting, ready, or failed. The conversion worker supplies the adaptive HLS qualities and the regular player handles synchronization. No incomplete torrent is played.
+
+If an import process crashes or the database is unreachable at completion, the request may remain importing. Stop the worker, make sure no matching importer is running, and inspect the matching media source (the request ID is also the source ID) and private storage before changing a stuck request to failed or submitted. Do not automatically requeue an uncertain transfer. Failed imports may be retried in the UI; failed conversions follow the existing conversion workflow. A submitted request with a removed source remains reserved until an operator reviews it.
