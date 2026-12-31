@@ -1,0 +1,52 @@
+import { z } from "zod";
+import { fail, handler, isUuid, requireUser } from "@/lib/api";
+import { findApprovedAddon, parseApprovedAddons } from "@/lib/addon-config";
+import { verifyApprovedAddon } from "@/lib/approved-addon-client";
+
+const configs = () => parseApprovedAddons(process.env.APPROVED_STREMIO_ADDONS);
+const noStore = { "Cache-Control": "private, no-store" };
+async function requireAdminRoom(room: string) {
+  const { db } = await requireUser();
+  if ((await db.rpc("am_i_admin")).data !== true) throw fail(403, "Only administrators can manage add-ons.");
+  if (!isUuid(room)) throw fail(404, "Room not found.");
+  const { data, error } = await db.from("rooms").select("id").eq("id", room).maybeSingle();
+  if (error) throw fail(500, "Could not check room access.");
+  if (!data) throw fail(404, "Room not found.");
+  return db;
+}
+
+export const GET = handler(async (req: Request) => {
+  const room = new URL(req.url).searchParams.get("room") ?? "";
+  const db = await requireAdminRoom(room);
+  const { data, error } = await db.from("room_addons").select("addon_id").eq("room_id", room).order("created_at");
+  if (error) return fail(503, "Add-on storage is not ready.");
+  const approved = configs();
+  return Response.json({ configured: approved.length, addons: (data ?? []).map(r => ({
+    id: r.addon_id, name: approved.find(a => a.id === r.addon_id)?.name ?? r.addon_id,
+    active: approved.some(a => a.id === r.addon_id),
+  })) }, { headers: noStore });
+});
+
+export const POST = handler(async (req: Request) => {
+  const body = z.object({ room: z.uuid(), link: z.string().max(2000), rights: z.literal(true) }).safeParse(await req.json().catch(() => null));
+  if (!body.success) return fail(400, "A valid room, link and permission confirmation are required.");
+  const db = await requireAdminRoom(body.data.room);
+  const addon = findApprovedAddon(configs(), body.data.link);
+  if (!addon) return fail(400, "This add-on has not been approved by the server operator.");
+  // Importantly, only the trusted config record (never body.data.link) is fetched.
+  try { await verifyApprovedAddon(addon); }
+  catch { return fail(502, "The approved add-on could not be verified."); }
+  const { error } = await db.from("room_addons").upsert({ room_id: body.data.room, addon_id: addon.id }, { onConflict: "room_id,addon_id", ignoreDuplicates: true });
+  if (error) return fail(503, "Could not save the add-on.");
+  return Response.json({ id: addon.id, name: addon.name }, { headers: noStore });
+});
+
+export const DELETE = handler(async (req: Request) => {
+  const q = new URL(req.url).searchParams;
+  const room = q.get("room") ?? "", id = q.get("id") ?? "";
+  const db = await requireAdminRoom(room);
+  if (!/^[a-z0-9-]{1,60}$/.test(id)) return fail(400, "Invalid add-on.");
+  const { error } = await db.from("room_addons").delete().eq("room_id", room).eq("addon_id", id);
+  if (error) return fail(503, "Could not remove the add-on.");
+  return Response.json({ ok: true }, { headers: noStore });
+});

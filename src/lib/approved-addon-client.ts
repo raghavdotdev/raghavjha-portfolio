@@ -58,6 +58,13 @@ export async function lookupApprovedMovie(
 ): Promise<MediaSource[]> {
   const imdb = imdbIdentifier(film.imdbId);
   if (!imdb || !film.approvedUrls.size) return [];
+  const manifestUrl = await verifyApprovedAddon(config, request);
+  const response = await readJson(new URL(`stream/movie/${imdb}.json`, manifestUrl), request);
+  return readApprovedMovieStreams(response, film.approvedUrls, film);
+}
+
+/** Validate only the preconfigured manifest, never a viewer-provided URL. */
+export async function verifyApprovedAddon(config: ApprovedAddonConfig, request: typeof fetch = fetch): Promise<URL> {
   const manifestUrl = new URL(config.manifestUrl);
   if (manifestUrl.protocol !== "https:" || manifestUrl.origin !== config.trustedOrigin ||
       manifestUrl.username || manifestUrl.password || manifestUrl.search || manifestUrl.hash ||
@@ -69,6 +76,5 @@ export async function lookupApprovedMovie(
       (manifest as { id: string }).id !== config.expectedAddonId) {
     throw new Error("The approved add-on manifest did not match.");
   }
-  const response = await readJson(new URL(`stream/movie/${imdb}.json`, manifestUrl), request);
-  return readApprovedMovieStreams(response, film.approvedUrls, film);
+  return manifestUrl;
 }
