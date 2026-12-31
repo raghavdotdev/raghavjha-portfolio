@@ -47,7 +47,7 @@ test("failed sessions can retry and hard lifetime aborts active readers",async (
 test("internal gateway authenticates and supports seeking without reading the full file",async t=>{
   const secret="x".repeat(32), video=Buffer.from("0123456789");
   let reads=0,opens=0;
-  const pool=createSessionPool({open:async()=>{opens++;return {length:video.length,contentType:"video/mp4",read:({start,end})=>{reads++;return Readable.from([video.subarray(start,end+1)]);},close:async()=>{}};}});
+  const pool=createSessionPool({open:async()=>{opens++;return {length:video.length,contentType:"video/mp4",fileIndex:2,read:({start,end})=>{reads++;return Readable.from([video.subarray(start,end+1)]);},close:async()=>{}};}});
   const server=createStreamingServer({pool,catalogue:new Set(["reviewed"]),secret});
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
@@ -60,6 +60,8 @@ test("internal gateway authenticates and supports seeking without reading the fu
   assert.equal((await response("/video/reviewed?url=arbitrary",{headers})).status,404);
   assert.equal((await response("/video/reviewed",{method:"POST",headers})).status,405);
   assert.equal(opens,0);
+  const prepared=await response("/playback/reviewed",{headers});
+  assert.equal(prepared.status,200);assert.deepEqual(JSON.parse(prepared.body),{mode:"mp4",fileIndex:2});assert.equal(opens,1);assert.equal(reads,0);
   const head=await response("/video/reviewed",{method:"HEAD",headers});
   assert.equal(head.status,200); assert.equal(head.headers.get("content-length"),"10"); assert.equal(reads,0);
   const part=await response("/video/reviewed",{headers:{...headers,Range:"bytes=3-6"}});
@@ -72,3 +74,4 @@ test("internal gateway authenticates and supports seeking without reading the fu
   const full=await response("/video/reviewed",{headers});
   assert.equal(full.status,200);assert.equal(full.body,"0123456789");
 });
+

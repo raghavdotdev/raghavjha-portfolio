@@ -79,3 +79,11 @@ test("reviewed multi-file selection checks exact path and size", async () => {
   assert.throws(()=>pickReviewedVideo(files,undefined),/single video/);
   assert.throws(()=>pickReviewedVideo(files,{path:"../episode.mp4",length:100}),/pin/);
 });
+
+test("reviewed multi-file pin verifies exact path even with duplicate basenames and rejects mismatched index",async()=>{
+  const {pickReviewedVideo}=await import("./download.mjs");
+  const files=[{name:"episode.mp4",path:"one/episode.mp4",length:100},{name:"episode.mp4",path:"two/episode.mp4",length:101}];
+  assert.equal(pickReviewedVideo(files,{path:"two/episode.mp4",length:101,index:1}),files[1]);
+  assert.throws(()=>pickReviewedVideo(files,{path:"two/episode.mp4",length:101,index:0}),/pin/);
+  assert.throws(()=>pickReviewedVideo(files,{path:"two/episode.mp4",length:101,index:1},200),/size limit/);
+});

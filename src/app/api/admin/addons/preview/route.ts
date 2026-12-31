@@ -3,18 +3,21 @@ import { fail, handler, requireUser } from "@/lib/api";
 import { parseApprovedAddons } from "@/lib/addon-config";
 import { lookupApprovedStreams } from "@/lib/approved-addon-client";
 import { addonSourceApproval } from "@/lib/addon-source-approval";
+import { prepareAddonPlayback } from "@/lib/addon-playback";
+import { PlaybackIssue } from "@/lib/playback-issue";
 import type { SourceRow } from "@/lib/providers";
 
-const body = z.object({room:z.uuid(),addon:z.string().regex(/^[a-z0-9-]{1,60}$/),source:z.uuid()});
+const body = z.object({room:z.uuid(),addon:z.string().regex(/^[a-z0-9-]{1,60}$/),source:z.uuid(),action:z.enum(["preview","prepare"]).default("preview")});
 
-/** Diagnostic only: a registered add-on may match existing authorized sources.
- * It cannot create a source, submit a torrent, or return a provider playback URL. */
+/** Preview or explicitly prepare an existing authorized source. A prepare action
+ * rechecks registration and the provider response, then may warm a reviewed session.
+ * No source is created and no external URL or torrent descriptor is passed to the worker. */
 export const POST = handler(async (req: Request) => {
   const {db}=await requireUser();
   if ((await db.rpc("am_i_admin")).data!==true) return fail(403,"Only administrators can test add-ons.");
   const parsed=body.safeParse(await req.json().catch(()=>null));
   if (!parsed.success) return fail(400,"Choose a room, registered add-on and source.");
-  const {room,addon,source}=parsed.data;
+  const {room,addon,source,action}=parsed.data;
   const config=parseApprovedAddons(process.env.APPROVED_STREMIO_ADDONS).find(a=>a.id===addon);
   if (!config) return fail(404,"Add-on not found.");
   // Existing room_addons RLS requires administrator and room membership.
@@ -28,9 +31,14 @@ export const POST = handler(async (req: Request) => {
     const approved=await addonSourceApproval(row as SourceRow);
     if (!approved) return fail(400,"Choose an authorized direct-video movie/episode or reviewed torrent source with a catalogue identity.");
     const streams=await lookupApprovedStreams(config,approved.identity,approved.approval);
+    if(action==="prepare"){
+      const prepared=await prepareAddonPlayback(row as SourceRow,streams);
+      return Response.json({sourceId:source,prepared},{headers:{"Cache-Control":"private, no-store"}});
+    }
     return Response.json({sourceId:source,matches:streams.map(s=>({kind:s.kind,format:s.kind==="direct"?s.format:undefined,metadata:s.metadata}))},
       {headers:{"Cache-Control":"private, no-store"}});
-  } catch {
-    return fail(502,"The registered add-on or catalogue metadata could not be checked.");
+  } catch(error) {
+    if(error instanceof PlaybackIssue) return Response.json({error:error.message,code:error.code},{status:error.status,headers:{"Cache-Control":"no-store"}});
+    return Response.json({error:"The registered add-on or catalogue metadata could not be checked. Try again or select another source.",code:"provider_unavailable"},{status:502,headers:{"Cache-Control":"no-store"}});
   }
 });

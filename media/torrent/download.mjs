@@ -35,15 +35,25 @@ export function pickVideo(files, requested, limit = MAX_BYTES) {
   return candidates[0];
 }
 
-/** Exact path pinned by a reviewed catalogue entry; never a client-supplied index. */
+/** Exact reviewed path/length and optional metadata index; no external index can
+ * select a file. Reject ambiguous unpinned editions even if one video is larger. */
 export function pickReviewedVideo(files, reviewedFile, limit = MAX_BYTES) {
   if (reviewedFile === undefined) return pickVideo(files, undefined, limit);
   if (!reviewedFile || typeof reviewedFile.path !== "string" || !Number.isSafeInteger(reviewedFile.length) || reviewedFile.length <= 0 ||
-      reviewedFile.path.includes("\\") || reviewedFile.path.split("/").some(part => !part || part === "." || part === "..")) throw new Error("Invalid reviewed file pin.");
-  // Reuse the existing whole-torrent size/count checks and reject basename ambiguity.
-  const selected = pickVideo(files, reviewedFile.path, limit);
-  if (selected.path !== reviewedFile.path || selected.length !== reviewedFile.length) throw new Error("Reviewed file does not match its pin.");
-  return selected;
+      reviewedFile.path.includes("\\") || /[\u0000-\u001f]/.test(reviewedFile.path) ||
+      reviewedFile.path.split("/").some(part => !part || part === "." || part === "..") ||
+      (reviewedFile.index !== undefined && (!Number.isInteger(reviewedFile.index) || reviewedFile.index < 0 || reviewedFile.index > 999))) throw new Error("Invalid reviewed file pin.");
+  // Validate the whole descriptor even when only a single file will be read.
+  if (!Array.isArray(files) || files.length === 0 || files.length > 1000) throw new Error("Invalid reviewed torrent file count.");
+  const total = files.reduce((sum,f)=>{
+    if(!Number.isSafeInteger(f.length) || f.length<0) throw new Error("Invalid torrent file length.");
+    return sum+f.length;
+  },0);
+  if(total>limit) throw new Error("Torrent exceeds the configured size limit.");
+  const matches=files.filter(f=>f.path===reviewedFile.path && VIDEO.test(f.name) && f.length>0);
+  if(matches.length!==1 || matches[0].length!==reviewedFile.length ||
+      (reviewedFile.index!==undefined && files[reviewedFile.index]!==matches[0])) throw new Error("Reviewed file does not match its pin.");
+  return matches[0];
 }
 
 const close = (client) => new Promise((resolve) => client.destroy(() => resolve()));

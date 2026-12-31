@@ -13,7 +13,7 @@ export async function addonSourceApproval(source: SourceRow): Promise<{identity:
   if (isReviewedStream(source)) {
     const item = CATALOG.find(item=>item.id===source.ref);
     if (!item) return null;
-    return {identity:{type:"movie",imdbId:item.imdbId},approval:{approvedUrls:new Set(),approvedTorrents:new Map([[item.infoHash,{catalogueId:item.id}]])}};
+    return {identity:{type:"movie",imdbId:item.imdbId},approval:{approvedUrls:new Set(),approvedTorrents:new Map([[item.infoHash,{catalogueId:item.id,...(item.file?.index !== undefined ? {fileIndex:item.file.index} : {verifyDeclaredIndex:true})}]])}};
   }
   if (!["direct","managed"].includes(source.provider) || !source.tmdb_id || !Number.isInteger(source.tmdb_id) ||
       source.tmdb_id < 1 || source.tmdb_id > 2147483647 || !source.media_type || !["mp4","hls"].includes(source.kind)) return null;

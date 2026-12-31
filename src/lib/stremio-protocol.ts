@@ -37,11 +37,11 @@ export const supportsMovieStreams = (manifest: unknown) => supportsAddonStreams(
 export type AddonMetadata = {
   name?: string; description?: string; filename?: string; videoSize?: number; videoHash?: string; bingeGroup?: string;
 };
-export type ApprovedTorrentPin = { catalogueId: string; fileIndex?: number };
+export type ApprovedTorrentPin = { catalogueId: string; fileIndex?: number; verifyDeclaredIndex?: boolean };
 export type ApprovedAddonStreams = { approvedUrls: ReadonlySet<string>; approvedTorrents?: ReadonlyMap<string, ApprovedTorrentPin> };
 export type AddonStream =
   | { kind:"direct"; url:string; format:"mp4"|"hls"; metadata:AddonMetadata }
-  | { kind:"torrent"; catalogueId:string; metadata:AddonMetadata };
+  | { kind:"torrent"; catalogueId:string; declaredFileIndex?:number; metadata:AddonMetadata };
 
 const plain = (value: unknown, max: number) => typeof value === "string" ?
   value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").trim().slice(0,max) || undefined : undefined;
@@ -62,7 +62,8 @@ const safeHints = (hints: unknown): hints is Record<string,unknown> => record(hi
 
 /** Read up to 100 entries, accept only exact already approved URLs or reviewed
  * torrent pins. Never emit an unapproved URL, info hash, tracker, magnet, subtitle
- * URL, proxy header, or caller-controlled file index. Optional metadata is display only.
+ * URL or proxy header. A declared index may be retained internally for equality
+ * verification against the worker-selected file, never to tell the worker what to select.
  */
 export function readApprovedStreams(response: unknown, approval: ApprovedAddonStreams): AddonStream[] {
   if (!record(response) || !Array.isArray(response.streams)) return [];
@@ -87,15 +88,15 @@ export function readApprovedStreams(response: unknown, approval: ApprovedAddonSt
       if (typeof stream.infoHash !== "string" || !/^[a-f0-9]{40}$/i.test(stream.infoHash)) continue;
       const pin=approval.approvedTorrents?.get(stream.infoHash.toLowerCase());
       if (!pin || !/^[a-z0-9-]{1,60}$/.test(pin.catalogueId)) continue;
-      // No implicit "largest file" selection from a provider: a supplied index must
-      // match a separately reviewed pin. The worker still enforces its exact file path/length.
+      // A provider index is only an assertion; the reviewed worker chooses first.
       if (pin.fileIndex !== undefined && !("fileIdx" in stream)) continue;
       if ("fileIdx" in stream && (!Number.isInteger(stream.fileIdx) || (stream.fileIdx as number)<0 || (stream.fileIdx as number)>999 ||
-          pin.fileIndex !== stream.fileIdx)) continue;
-      const key="torrent:"+pin.catalogueId;
+          (pin.fileIndex !== undefined ? pin.fileIndex !== stream.fileIdx : !pin.verifyDeclaredIndex))) continue;
+      const declaredFileIndex = pin.fileIndex === undefined && typeof stream.fileIdx==="number" ? stream.fileIdx : undefined;
+      const key="torrent:"+pin.catalogueId+":"+(declaredFileIndex ?? "pinned");
       if (seen.has(key)) continue;
       seen.add(key);
-      output.push({kind:"torrent",catalogueId:pin.catalogueId,metadata:metadata(stream,hints)});
+      output.push({kind:"torrent",catalogueId:pin.catalogueId,...(declaredFileIndex===undefined?{}:{declaredFileIndex}),metadata:metadata(stream,hints)});
     }
   }
   return output;

@@ -15,6 +15,6 @@ it("binds an exact existing episode and URL to the series identifier",async()=>{
 it("binds reviewed torrent rows to the worker's fixed catalogue",async()=>{
   const r=await addonSourceApproval({...row,provider:"reviewed_torrent",ref:"sintel",tmdb_id:null,media_type:null,season_number:null,episode_number:null});
   expect(r?.identity).toEqual({type:"movie",imdbId:"tt1727587"});
-  expect(Array.from(r!.approval.approvedTorrents!.values())).toEqual([{catalogueId:"sintel"}]);
+  expect(Array.from(r!.approval.approvedTorrents!.values())).toEqual([{catalogueId:"sintel",verifyDeclaredIndex:true}]);
   expect(await addonSourceApproval({...row,provider:"reviewed_torrent",ref:"not-reviewed"})).toBeNull();
 });

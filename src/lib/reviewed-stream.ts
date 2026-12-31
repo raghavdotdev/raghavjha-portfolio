@@ -1,5 +1,6 @@
 import "server-only";
 import { reviewedStreamConfig } from "./env";
+import { PlaybackIssue } from "./playback-issue";
 import type { SourceRow } from "./providers";
 
 const reviewed = new Set(["big-buck-bunny", "sintel", "tears-of-steel"]);
@@ -75,25 +76,45 @@ export async function relayReviewedStream(source: SourceRow, req: Request, reque
 
 /** Ask the same loopback worker to choose direct MP4 or its bounded HLS conversion.
  * The caller must already have authorized the source row. */
-export async function reviewedPlaybackMode(source: SourceRow, request: typeof fetch = fetch): Promise<{mode:"mp4"} | {mode:"hls";timeline:"seekable"|"event"}> {
+export type ReviewedPlaybackMode = ({mode:"mp4"} | {mode:"hls";timeline:"seekable"|"event"}) & {fileIndex?:number};
+export async function reviewedPlaybackMode(source: SourceRow, request: typeof fetch = fetch): Promise<ReviewedPlaybackMode> {
   const config = reviewedStreamConfig();
-  if (!config || !isReviewedStream(source)) throw new Error("Progressive playback unavailable");
-  if (process.env.AFTERHOURS_LIVE_TRANSCODE !== "1") return {mode:"mp4"};
+  if (!config || !isReviewedStream(source)) throw new PlaybackIssue(503,"worker_disabled","Progressive playback unavailable; use the reviewed import option.");
   try {
     const result = await request(`http://127.0.0.1:${config.port}/playback/${source.ref}`, {
       headers: { Authorization: `Bearer ${config.secret}` }, redirect: "error", cache: "no-store",
       signal: AbortSignal.timeout(110_000),
     });
-    const length = Number(result.headers.get("content-length"));
-    if (!result.ok || result.headers.get("content-type") !== "application/json" || !Number.isSafeInteger(length) || length < 1 || length > 128) {
-      await result.body?.cancel().catch(() => {});
-      throw new Error("Invalid playback mode");
+    if (!result.ok) {
+      await result.body?.cancel().catch(()=>{});
+      if(result.status===409) throw new PlaybackIssue(409,"file_mismatch","The reviewed video file could not be verified. Choose another authorized source or import it.");
+      if(result.status===415) throw new PlaybackIssue(415,"incompatible","This edition needs conversion. Enable the private conversion worker or use reviewed import.");
+      if(result.status===504) throw new PlaybackIssue(504,"source_timeout","The reviewed source did not respond in time. Try again when peers are available.");
+      if(result.status===404) throw new PlaybackIssue(404,"worker_catalogue_mismatch","The worker does not recognize this reviewed source. Check its deployment.");
+      throw new PlaybackIssue(503,"worker_unavailable","The private streaming worker is busy or unavailable. Try again or import and convert.");
     }
-    const body = await result.json();
-    if (body.mode === "mp4") return {mode:"mp4"};
-    if (body.mode === "hls") return {mode:"hls",timeline:body.timeline === "seekable" ? "seekable" : "event"};
-  } catch { /* Give the viewer the same safe, actionable error. */ }
-  throw new Error("The private streaming worker is unavailable. Try again or import and convert.");
+    const length = Number(result.headers.get("content-length"));
+    if (result.headers.get("content-type") !== "application/json" || !Number.isSafeInteger(length) || length < 1 || length > 128 || !result.body) {
+      await result.body?.cancel().catch(() => {});
+      throw new PlaybackIssue(502,"worker_response","The private worker returned an invalid playback response.");
+    }
+    const reader=result.body.getReader();const chunks:Uint8Array[]=[];let total=0;
+    try {for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>length){await reader.cancel();throw new Error("oversized");}chunks.push(value);}}
+    finally {reader.releaseLock();}
+    if(total!==length) throw new PlaybackIssue(502,"worker_response","The private worker returned an incomplete playback response.");
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (body && (body.mode==="mp4" || body.mode==="hls") && (body.fileIndex===undefined ||
+        (Number.isInteger(body.fileIndex) && body.fileIndex>=0 && body.fileIndex<=999))) {
+      const file=body.fileIndex===undefined?{}:{fileIndex:body.fileIndex};
+      if(body.mode==="mp4") return {mode:"mp4",...file};
+      if(process.env.AFTERHOURS_LIVE_TRANSCODE!=="1") throw new PlaybackIssue(415,"incompatible","Live conversion is disabled in the web app. Use reviewed import.");
+      return {mode:"hls",timeline:body.timeline==="seekable"?"seekable":"event",...file};
+    }
+    throw new PlaybackIssue(502,"worker_response","The private worker returned an invalid playback response.");
+  } catch(error) {
+    if(error instanceof PlaybackIssue) throw error;
+    throw new PlaybackIssue(503,"worker_unavailable","The private streaming worker is unavailable. Try again or import and convert.");
+  }
 }
 
 const isHlsAsset = (value: string) => /^(?:index\.m3u8|v[01]\.m3u8|(?:v[01]-)?segment-\d{5}\.ts)$/.test(value);

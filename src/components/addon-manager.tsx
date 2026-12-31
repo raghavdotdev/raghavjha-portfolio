@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { probeLink, probeVideo } from "@/lib/probe";
+import type { Playable } from "@/lib/types";
 import { useRoom } from "./room-provider";
 import { useBase } from "./shell";
 import { Button } from "./ui";
@@ -8,7 +11,8 @@ import { Button } from "./ui";
 type SavedAddon = { id: string; name: string; active: boolean };
 type Result = { configured: number; addons: SavedAddon[] };
 export function AddonManager({ room }: { room: string }) {
-  const { sources } = useRoom();
+  const { sources, command } = useRoom();
+  const router = useRouter();
   const base = useBase();
   const [sourceId, setSourceId] = useState("");
   const [preview, setPreview] = useState<{addon:string;sourceId:string;matches:{kind:string;format?:string;metadata:{name?:string;description?:string;filename?:string;videoSize?:number}}[]}|null>(null);
@@ -66,6 +70,35 @@ export function AddonManager({ room }: { room: string }) {
     } catch(e) { setStatus(e instanceof Error ? e.message : "Could not check provider response."); }
     finally {setBusy(false);}
   }
+  async function prepareAndPlay() {
+    if (!preview || busy || !preview.matches.length) return;
+    setBusy(true);setStatus("Preparing the authorized source…");
+    try {
+      const r=await fetch("/api/admin/addons/preview",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({room,addon:preview.addon,source:preview.sourceId,action:"prepare"})});
+      const d=await r.json();
+      if(!r.ok)throw new Error(d.error);
+      if(d.sourceId!==preview.sourceId)throw new Error("The source changed; test the response again.");
+      if(d.prepared.kind==="direct"){
+        setStatus("Checking video compatibility in this browser…");
+        // Use the regular room-authorized resolver, not a URL supplied by the add-on.
+        const reply=await fetch(`/api/sources/${d.sourceId}`,{cache:"no-store"});
+        if(!reply.ok)throw new Error("The existing authorized video is unavailable.");
+        const actual=await reply.json() as Playable;
+        const url=d.prepared.variantIndex===undefined?actual.url:actual.variants[d.prepared.variantIndex]?.url;
+        if(!url || actual.kind!==d.prepared.playback)throw new Error("The source changed; test the response again.");
+        if(actual.kind==="mp4"){
+          const info=await probeVideo(url);
+          if(!info.seekable || !Number.isFinite(info.duration) || info.duration<=0 || !info.height)throw new Error("This video is not seekable or playable in this browser.");
+        }else await probeLink(url,true);
+      }
+      setStatus("Source prepared. Opening synchronized playback…");
+      if(!await command("load",{source:preview.sourceId}))throw new Error("The room could not load this source. Try again.");
+      router.push(`${base}/watch?play=1`);
+    }catch(e){setStatus(e instanceof Error ? e.message : "Could not prepare source; try again.");}
+    finally{setBusy(false);}
+  }
+
   async function remove(id: string) {
     if (busy) return;
     setBusy(true); setStatus("");
@@ -105,11 +138,14 @@ export function AddonManager({ room }: { room: string }) {
       </div>)}
     </div>
     {preview && <div className="mt-3 rounded-xl border border-blush/12 p-4 text-sm">
-      <p role="status">{preview.matches.length ? `${preview.matches.length} authorized match(es)` : "No matching authorized streams returned."}</p>
+      <p role="status">{preview.matches.length ? `${preview.matches.length} candidate match(es)` : "No matching authorized streams returned."}</p>
       {preview.matches.map((m,i)=><div key={i} className="mt-2 text-ash"><p>{m.kind==="torrent"?"Reviewed torrent":m.format?.toUpperCase() || "Direct video"}{m.metadata.name ? " · "+m.metadata.name : ""}</p>
         {m.metadata.description && <p className="break-words">{m.metadata.description}</p>}{m.metadata.filename && <p className="break-all">{m.metadata.filename}</p>}
       </div>)}
-      {preview.matches.length>0 && <Link className="mt-3 inline-block text-blush underline" href={`${base}/film/${preview.sourceId}`}>Open existing authorized source</Link>}
+      {preview.matches.length>0 && <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button type="button" busy={busy} onClick={()=>void prepareAndPlay()}>Prepare and play together</Button>
+        <Link className="text-blush underline" href={`${base}/film/${preview.sourceId}`}>View existing source</Link>
+      </div>}
     </div>}
   </div>;
 }

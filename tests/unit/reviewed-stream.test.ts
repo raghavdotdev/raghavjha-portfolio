@@ -40,6 +40,8 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 it("resolves only approved room records to a same-origin video path and never exposes the worker key", async () => {
+  const body=JSON.stringify({mode:"mp4",fileIndex:0});
+  vi.stubGlobal("fetch",vi.fn<typeof fetch>().mockResolvedValue(new Response(body,{headers:{"Content-Type":"application/json","Content-Length":String(body.length)}})));
   expect(await resolve(source)).toMatchObject({ kind: "mp4", url: `/api/reviewed-stream/${source.id}`, variants: [] });
   for (const attrs of [{ rights_confirmed: false }, { ref: "magnet:?arbitrary" }, { room_id: null }, { provider_config: "external" }]) {
     await expect(resolve({ ...source, ...attrs })).rejects.toThrow(/unavailable/);
@@ -153,4 +155,16 @@ it("propagates the worker’s indexed timeline without treating it as growing EV
   const body=JSON.stringify({mode:"hls",timeline:"seekable"});
   vi.stubGlobal("fetch",vi.fn<typeof fetch>().mockResolvedValue(new Response(body,{headers:{"Content-Type":"application/json","Content-Length":String(body.length)}})));
   expect(await resolve(source)).toMatchObject({kind:"hls",timeline:"seekable",url:`/api/reviewed-hls/${source.id}/index.m3u8`});
+});
+
+it("always checks the actual worker even when live conversion is disabled, and maps failures",async()=>{
+  const request=vi.fn<typeof fetch>();
+  for(const [status,code] of [[409,"file_mismatch"],[415,"incompatible"],[504,"source_timeout"],[503,"worker_unavailable"],[404,"worker_catalogue_mismatch"]] as const){
+    request.mockResolvedValueOnce(new Response("private internal text",{status}));
+    await expect(reviewedPlaybackMode(source,request)).rejects.toMatchObject({status,code});
+  }
+  const json=JSON.stringify({mode:"hls",timeline:"event",fileIndex:0});
+  request.mockResolvedValueOnce(new Response(json,{headers:{"Content-Type":"application/json","Content-Length":String(json.length)}}));
+  await expect(reviewedPlaybackMode(source,request)).rejects.toMatchObject({status:415,code:"incompatible"});
+  expect(request).toHaveBeenCalledTimes(6);
 });

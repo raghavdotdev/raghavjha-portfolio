@@ -77,3 +77,29 @@ test("indexed on-demand HLS works through the real WebTorrent file reader",{time
   assert.equal(segment.type,"video/mp2t");
   assert.ok(segment.length>1000);
 });
+
+test("checks exact reviewed path, length and metadata index on a real multi-video torrent",{timeout:40000},async t=>{
+  const {mkdir}=await import("node:fs/promises");
+  const dir=await mkdtemp(path.join(tmpdir(),"afterhours-reviewed-multi-"));
+  const source=path.join(dir,"owned");await mkdir(source);
+  const seeder=new WebTorrent({dht:false,tracker:false,lsd:false,natUpnp:false,natPmp:false,utp:false,webSeeds:false,utPex:false});
+  const abort=new AbortController();let session;
+  t.after(async()=>{abort.abort();await session?.close();await new Promise(r=>seeder.destroy(r));await rm(dir,{recursive:true,force:true});});
+  for(const [file,color] of [["a.mp4","red"],["b.mp4","blue"]]) execFileSync("ffmpeg",["-v","error","-f","lavfi","-i",`color=${color}:s=320x180:r=15`,"-t","2","-an","-c:v","libx264","-movflags","+faststart","-pix_fmt","yuv420p",path.join(source,file)]);
+  const torrent=await new Promise((resolve,reject)=>{seeder.once("error",reject);seeder.seed(source,{announce:[],private:true},resolve);});
+  const index=torrent.files.findIndex(f=>f.name==="b.mp4"),file=torrent.files[index];
+  assert.ok(index>=0);assert.equal(torrent.files.length,2);
+  const bytes=await readFile(path.join(source,"b.mp4"));
+  const pin={path:file.path,length:file.length,index};
+  const options={localPeer:"127.0.0.1:"+seeder.torrentPort,reviewedFile:pin};
+  session=await openReviewedStream(torrent.torrentFile,abort.signal,options);
+  assert.equal(session.fileIndex,index);assert.equal(session.mode,"mp4");
+  const received=[];for await(const chunk of session.read({start:0,end:bytes.length-1}))received.push(chunk);
+  assert.deepEqual(Buffer.concat(received),bytes);
+  await session.close();session=undefined;
+  await assert.rejects(openReviewedStream(torrent.torrentFile,abort.signal,{...options,reviewedFile:{...pin,index:1-index}}),e=>e.status===409);
+  await assert.rejects(openReviewedStream(torrent.torrentFile,abort.signal,{...options,reviewedFile:undefined}),e=>e.status===409);
+});
+test("missing peer metadata returns retryable timeout rather than unsupported codec",{timeout:10000},async()=>{
+  await assert.rejects(openReviewedStream("magnet:?xt=urn:btih:"+"a".repeat(40),new AbortController().signal,{localPeer:"127.0.0.1:1",metadataTimeoutMs:300}),e=>e.status===504);
+});

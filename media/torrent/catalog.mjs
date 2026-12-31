@@ -2,6 +2,8 @@
 // Do not search arbitrary torrent trackers or infer rights from a movie title.
 import { cleanMagnet } from "./input.mjs";
 
+/** @typedef {{id:string,imdbId:string,title:string,year:number,license:string,licenseUrl:string,infoHash:string,sourceUrl:string,descriptorUrl:string,file?:{path:string,length:number,index?:number}}} ReviewedCatalogueItem */
+/** @type {readonly Readonly<ReviewedCatalogueItem>[]} */
 export const CATALOG = Object.freeze([
   {
     "id": "big-buck-bunny",
