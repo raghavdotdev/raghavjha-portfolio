@@ -2,7 +2,9 @@
 import { Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useData } from "@/lib/data-usage";
+import { totalUsed, useData } from "@/lib/data-usage";
+import { watchEstimate } from "@/lib/quality";
+import { bytes } from "@/lib/format";
 import type { CatalogItem } from "@/lib/types";
 import { CatalogCard, FilmCard, NoCatalogue, poster, PosterSkeletons, useTmdb } from "./cards";
 import { useRoom } from "./room-provider";
@@ -16,6 +18,9 @@ const LANGS = [["", "Any language"], ["hi", "Hindi"], ["en", "English"], ["ta", 
 export function Browse() {
   const { tmdb } = useFeatures();
   const { sources } = useRoom();
+  const data = useData();
+  const [view, setView] = useState<"catalogue" | "ready">("catalogue");
+  const [within, setWithin] = useState(false);
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [cinema, setCinema] = useState<string>("all");
@@ -24,13 +29,32 @@ export function Browse() {
   const [lang, setLang] = useState("");
   const [sort, setSort] = useState("popular");
   const filters = `type=${type}&cinema=${cinema}&sort=${sort}${genre ? `&genre=${genre}` : ""}${lang ? `&lang=${lang}` : ""}`;
-  const genres = useTmdb<{ genres: { id: number; name: string }[] }>(tmdb ? `genres?type=${type}` : null);
-  const local = query ? sources.filter((s) => s.title.toLowerCase().includes(query.toLowerCase())) : [];
+  const genres = useTmdb<{ genres: { id: number; name: string }[] }>(tmdb && view === "catalogue" ? `genres?type=${type}` : null);
+  const budgetLeft = Math.max(0, data.budgetMB * 1e6 - totalUsed(data));
+  const ready = sources.filter((s) => s.status === "ready");
+  const matching = ready.filter((s) => s.title.toLowerCase().includes(query.toLowerCase()));
+  const local = query ? matching : [];
+  const visible = within ? matching.filter((s) => {
+    const e = watchEstimate(s, data.lowData ? 360 : 1080);
+    return e !== null && e.bytes <= budgetLeft;
+  }) : matching;
   const chip = (on: boolean) => `min-h-11 shrink-0 rounded-full px-5 transition-colors ${on ? "bg-rose font-semibold text-ink" : "bg-blush/10 text-cream hover:bg-blush/20"}`;
   return (
     <div className="pt-6">
       <h1 className="text-5xl">Browse</h1>
-      <SearchBox text={text} setText={setText} submit={setQuery} enabled={tmdb} />
+      <div className="mt-5 flex flex-wrap gap-2" aria-label="Browse collection">
+        <button className={chip(view === "catalogue")} aria-pressed={view === "catalogue"} onClick={() => setView("catalogue")}>Full catalogue</button>
+        <button className={chip(view === "ready")} aria-pressed={view === "ready"} onClick={() => setView("ready")}>Watch now ({ready.length})</button>
+      </div>
+      <SearchBox text={text} setText={setText} submit={setQuery} enabled={tmdb && view === "catalogue"} />
+      {view === "ready" ? <section className="mt-8">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-2xl">Ready to play</h2>
+          <label className="flex items-center gap-2 text-sm text-ash"><input type="checkbox" checked={within} onChange={(e) => setWithin(e.target.checked)} className="size-5 accent-rose" />Fits my remaining {bytes(budgetLeft)}</label>
+        </div>
+        {within && <p className="mb-3 text-sm text-ash">Based on known video estimates and your {data.lowData ? "low-data" : "standard"} setting. Voice, buffering and unknown sizes are not included.</p>}
+        {visible.length ? <div className="flex flex-wrap gap-5">{visible.map((s) => <FilmCard key={s.id} s={s} />)}</div> : <p className="text-ash">No playable titles match {within ? "your remaining budget and search." : "your search."}</p>}
+        </section> : <>
       {local.length > 0 && <section className="mt-8"><h2 className="mb-3 text-2xl">Ready to play</h2><div className="flex flex-wrap gap-5">{local.map((s) => <FilmCard key={s.id} s={s} />)}</div></section>}
       {!tmdb ? <div className="mt-8"><NoCatalogue />{!query && <div className="mt-10 flex flex-wrap gap-5">{sources.map((s) => <FilmCard key={s.id} s={s} />)}</div>}</div> : query ? (
         <section className="mt-8"><h2 className="mb-4 text-2xl">Results for “{query}”</h2><Grid key={query} path={`search?q=${encodeURIComponent(query)}`} empty="Nothing in the catalogue by that name." /></section>
@@ -44,7 +68,8 @@ export function Browse() {
         </div>
         <Grid key={filters} path={`discover?${filters}`} empty="Nothing matches all of those. Try removing one." />
       </>}
-      {tmdb && <p className="mt-12 text-sm text-smoke">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>}
+      </>}
+      {tmdb && view === "catalogue" && <p className="mt-12 text-sm text-smoke">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>}
     </div>
   );
 }
@@ -76,7 +101,7 @@ function SearchBox({ text, setText, submit, enabled }: { text: string; setText: 
   const options = useMemo(() => {
     const t = asked.toLowerCase();
     if (!t) return [];
-    const ready = sources.filter((s) => s.title.toLowerCase().includes(t)).slice(0, 3).map((s) => ({ key: s.id, title: s.title, sub: "Ready to play", href: `${base}/film/${s.id}`, img: s.still }));
+    const ready = sources.filter((s) => s.status === "ready" && s.title.toLowerCase().includes(t)).slice(0, 3).map((s) => ({ key: s.id, title: s.title, sub: "Ready to play", href: `${base}/film/${s.id}`, img: s.still }));
     return [...ready, ...(data?.items ?? []).slice(0, 6).map((i) => ({ key: i.media_type + i.tmdb_id, title: i.title, sub: [i.year, i.media_type === "tv" ? "Series" : "Film"].filter(Boolean).join(", "), href: `${base}/title/${i.media_type}/${i.tmdb_id}`, img: i.poster && poster(i.poster, true) }))];
   }, [asked, data, sources, base]);
   const shown = open && options.length > 0;

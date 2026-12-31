@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useData } from "@/lib/data-usage";
 import { bytes, runtime } from "@/lib/format";
-import { estimateBytes, pickUnder } from "@/lib/quality";
+import { watchEstimate } from "@/lib/quality";
 import { supabase } from "@/lib/supabase/client";
 import type { CatalogItem, HistoryItem, Source } from "@/lib/types";
 import { useRoom } from "./room-provider";
@@ -17,21 +17,18 @@ export const backdrop = (p: string, low: boolean) => `${TMDB_IMG}/${low ? "w300"
 /** The room's video for a TMDB title. One an administrator linked wins over the built-in library. */
 export function sourceFor(sources: Source[], t: { tmdb_id: number | null; media_type: string | null }) {
   const all = t.tmdb_id ? sources.filter((s) => s.tmdb_id === t.tmdb_id && s.media_type === t.media_type) : [];
-  return all.find((s) => s.provider === "managed") ?? all.find((s) => s.status === "ready") ?? all[0];
+  return all.find((s) => s.provider === "managed" && s.status === "ready") ?? all.find((s) => s.status === "ready") ?? all[0];
 }
 
 /** Bytes for this film at a quality cap, or null when the source has not told us its bitrate. */
 export function estimate(s: Source, cap: number) {
-  const r = pickUnder(s.renditions, cap);
-  if (!r) return null;
-  const size = r.bytes ?? (s.duration_s ? estimateBytes(r.kbps, s.duration_s) : null);
-  return size ? { height: r.height, bytes: size } : null;
+  return watchEstimate(s, cap);
 }
 export function DataLine({ s }: { s: Source }) {
   const low = useData().lowData;
   if (s.provider === "local") return <>No data used</>;
   const e = estimate(s, low ? 360 : 1080);
-  return <>{e ? `${bytes(e.bytes)} at ${e.height}p` : "Size unknown"}</>;
+  return <>{e ? `${bytes(e.bytes)}${e.height ? ` at ${e.height}p` : ""}` : "Size unknown"}</>;
 }
 
 export function FilmCard({ s, history }: { s: Source; history?: HistoryItem }) {

@@ -51,6 +51,7 @@ export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
           {playable ? <><h2 className="text-xl">In your room</h2><p className="mt-1 text-ash">This one plays here, in sync.</p></> : <>
             <h2 className="text-xl">Catalogue only</h2>
             <p className="mt-1 text-ash">Afterhours has no authorized copy, so it cannot play this here. If you own one and may share it, add it to your room.</p>
+            {d.media_type === "movie" && <Link href={`${base}/add?title=${encodeURIComponent(d.title)}&year=${d.year ?? ""}&tmdb=${d.tmdb_id}&type=movie&open=1`} className={btn("quiet", "mt-4")}>Find open copies</Link>}
             <Link href={`${base}/add?title=${encodeURIComponent(d.title)}&year=${d.year ?? ""}&tmdb=${d.tmdb_id}&type=${d.media_type}`} className={btn("quiet", "mt-4")}><Plus size={17} />Add our own copy</Link>
           </>}
           {admin && d.media_type === "movie" && <Link href={`${base}/sources?tmdb=${d.tmdb_id}`} className={btn("ghost", "-ml-3 mt-2")}>{found?.provider === "managed" ? "Change its video links" : "Link a video to this film"}</Link>}

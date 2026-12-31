@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { bytes } from "@/lib/format";
+import type { ArchiveCandidate } from "@/lib/archive-discovery";
 import { probeLink, probeVideo } from "@/lib/probe";
 import { labelLevels } from "@/lib/quality";
 import { supabase } from "@/lib/supabase/client";
@@ -11,12 +12,12 @@ import { Button } from "./ui";
 
 type Mode = "link" | "archive" | "upload" | "local" | "provider";
 
-export function AddFilm({ title: t0, year, tmdb, type }: { title: string; year: number | null; tmdb: number | null; type: "movie" | "tv" }) {
+export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }: { title: string; year: number | null; tmdb: number | null; type: "movie" | "tv"; initialArchive?: boolean }) {
   const { room, meId, refresh } = useRoom();
   const { storage, providers } = useFeatures();
   const router = useRouter();
   const base = useBase();
-  const [mode, setMode] = useState<Mode>("link");
+  const [mode, setMode] = useState<Mode>(initialArchive ? "archive" : "link");
   const [title, setTitle] = useState(t0);
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -26,6 +27,20 @@ export function AddFilm({ title: t0, year, tmdb, type }: { title: string; year: 
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState(0);
+  const [candidates, setCandidates] = useState<ArchiveCandidate[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+
+  async function findOpenCopies() {
+    setSearching(true); setSearchError(""); setCandidates(null);
+    try {
+      const r = await fetch(`/api/archive?q=${encodeURIComponent(title.trim())}`);
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      setCandidates(j.items);
+    } catch (e) { setSearchError(e instanceof Error ? e.message : "Search failed."); }
+    finally { setSearching(false); }
+  }
 
   async function save(row: Record<string, unknown>) {
     const id = crypto.randomUUID();
@@ -90,7 +105,7 @@ export function AddFilm({ title: t0, year, tmdb, type }: { title: string; year: 
   }
   const tabs: [Mode, string, string][] = [
     ["link", "Video link", "An MP4 or HLS (.m3u8) address you are allowed to stream."],
-    ["archive", "Internet Archive", "Thousands of public-domain films. Paste the page link."],
+    ["archive", "Internet Archive", "Search items with open-license claims or paste a verified page link."],
     ["local", "We both have the file", "Each opens their own copy. No upload, no data, perfect sync."],
     ["upload", "Upload a file", "Stored privately for your room and converted to small sizes."],
     ...(providers.length ? [["provider", "Streaming service", "A provider set up on this server."] as [Mode, string, string]] : []),
@@ -104,7 +119,23 @@ export function AddFilm({ title: t0, year, tmdb, type }: { title: string; year: 
       </div>
       <form onSubmit={submit} className="mt-7 space-y-5">
         {mode === "link" && <Text label="Link to the video" type="url" value={url} onChange={setUrl} placeholder="https://" />}
-        {mode === "archive" && <Text label="Internet Archive page" value={url} onChange={setUrl} placeholder="https://archive.org/details/…" />}
+        {mode === "archive" && <>
+          <div className="glass space-y-3 rounded-2xl p-4">
+            <p className="text-sm text-ash">Search by the film title below for archive items with an open-license or public-domain claim. Review the original item and verify the exact film and rights in both countries before adding.</p>
+            <Button type="button" tone="quiet" onClick={findOpenCopies} busy={searching} disabled={title.trim().length < 2 || !!busy}>Find open copies</Button>
+            {searchError && <p role="alert" className="text-rose">{searchError}</p>}
+            {candidates && !candidates.length && <p className="text-sm text-ash">No matching open-license claims found. You can still enter a link you have permission to use.</p>}
+            {candidates?.map((c) => <div key={c.identifier} className="border-t border-blush/10 pt-3">
+              <p className="break-words">{c.title} {c.year && `(${c.year})`}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+                <a href={`https://archive.org/details/${encodeURIComponent(c.identifier)}`} target="_blank" rel="noreferrer" className="underline text-blush">Review original</a>
+                <a href={c.license} target="_blank" rel="noreferrer" className="underline text-ash">Claimed licence</a>
+                <Button type="button" tone="quiet" onClick={() => { setUrl(`https://archive.org/details/${c.identifier}`); setRights(false); }}>Use this link</Button>
+              </div>
+            </div>)}
+          </div>
+          <Text label="Internet Archive page" value={url} onChange={(v) => { setUrl(v); setRights(false); }} placeholder="https://archive.org/details/…" />
+        </>}
         {mode === "provider" && <><label className="block"><span className="mb-1.5 block text-sm text-ash">Service</span><select value={provider} onChange={(e) => setProvider(e.target.value)} className="field">{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><Text label="Video ID or path at that service" value={url} onChange={setUrl} /></>}
         {(mode === "upload" || mode === "local") && (mode === "upload" && !storage ? <p className="glass rounded-2xl p-5 text-ash">File storage is not set up on this server yet. The deployment guide has the steps. “We both have the file” works right now.</p> : picker)}
         <Text label={mode === "archive" ? "Title (leave empty to use theirs)" : "Title"} value={title} onChange={setTitle} required={mode !== "archive"} />
