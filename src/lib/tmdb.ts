@@ -1,5 +1,6 @@
 import "server-only";
 import type { CatalogDetail, CatalogItem, WatchProvider } from "./types";
+import { imdbIdentifier } from "./media-identifiers";
 
 const BASE = process.env.TMDB_BASE_URL || "https://api.themoviedb.org/3";
 
@@ -65,7 +66,7 @@ export async function genres(type: "movie" | "tv") {
 }
 
 export async function detail(type: "movie" | "tv", id: number): Promise<CatalogDetail> {
-  const d = await get(`/${type}/${id}`, { append_to_response: "videos,credits,watch/providers" }, 86400);
+  const d = await get(`/${type}/${id}`, { append_to_response: "videos,credits,watch/providers,external_ids" }, 86400);
   const videos = (d.videos?.results ?? []) as { site: string; type: string; key: string; official: boolean }[];
   const yt = videos.filter((v) => v.site === "YouTube" && v.type === "Trailer");
   const region = (c: string): WatchProvider[] => {
@@ -77,7 +78,7 @@ export async function detail(type: "movie" | "tv", id: number): Promise<CatalogD
   };
   const crew = (d.credits?.crew ?? []) as { job: string; name: string }[];
   return {
-    ...slim(d, type)!, overview: d.overview ?? "", tagline: d.tagline ?? "",
+    ...slim(d, type)!, imdb_id: imdbIdentifier(d.external_ids?.imdb_id ?? d.imdb_id), overview: d.overview ?? "", tagline: d.tagline ?? "",
     genres: (d.genres ?? []).map((g: { name: string }) => g.name),
     runtime: d.runtime ?? d.episode_run_time?.[0] ?? null,
     cast: (d.credits?.cast ?? []).slice(0, 6).map((c: { name: string }) => c.name),

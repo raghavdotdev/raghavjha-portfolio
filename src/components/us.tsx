@@ -11,6 +11,7 @@ import { PauseSwitch } from "./theater";
 import { useBase, useFeatures } from "./shell";
 import { InviteLink, useInvite } from "./tonight";
 import { StremioPanel } from "./stremio-panel";
+import { AddonManager } from "./addon-manager";
 import { Button, Dialog, Person, Switch } from "./ui";
 import { btn } from "./ui-classes";
 
@@ -93,7 +94,7 @@ export function Us() {
         {partner && <div className="mt-6 flex items-center justify-between gap-4"><Person profile={partner} presence={partnerPresence} />{owner && <Button tone="ghost" onClick={() => setAsk("partner")}>Free this seat</Button>}</div>}
       </Card>
       {admin && <Card title="Media sources" id="sources"><p className="mb-4 text-ash">Link films from the catalogue to MP4 or HLS videos you are allowed to stream. Only you can see this.</p><Link href={`${base}/sources`} className={btn("quiet")}>Manage sources</Link></Card>}
-      <Card title="External integrations" id="integrations"><StremioPanel /></Card>
+      <Card title="External integrations" id="integrations"><StremioPanel />{admin && <AddonManager room={room.id} />}</Card>
       <Card title="Your account">
         {guest ? <form action={seatAct} className="space-y-4"><p className="text-ash">You joined as a guest. Add an email and you can sign in from any device, even without the link.</p><Field label="Email" name="email" type="email" autoComplete="email" required /><Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} required /><Status state={seat} /><Button busy={seatBusy}>Keep my seat</Button></form>
           : <><p className="mb-4 text-ash">Signed in as {email}</p><form action={signOut}><Button tone="quiet">Sign out</Button></form></>}
