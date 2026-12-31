@@ -56,7 +56,7 @@ async function durationOf(file) {
 async function main() {
   const { values: args } = parseArgs({ options: {
     catalog: { type: "string" }, find: { type: "string" }, "list-catalog": { type: "boolean" },
-    room: { type: "string" }, title: { type: "string" }, license: { type: "string" },
+    room: { type: "string" }, "request-id": { type: "string" }, title: { type: "string" }, license: { type: "string" },
     torrent: { type: "string" }, magnet: { type: "string" }, file: { type: "string" },
     tmdb: { type: "string" }, "max-mb": { type: "string" }, "timeout-min": { type: "string" },
     "confirm-rights": { type: "boolean" }, help: { type: "boolean", short: "h" },
@@ -78,12 +78,17 @@ async function main() {
     requestChecksumCalculation: "WHEN_REQUIRED", responseChecksumValidation: "WHEN_REQUIRED",
   });
   const Bucket = process.env.S3_BUCKET || "media";
-  await ownerAdmin(db, o.room);
+  const owner = await ownerAdmin(db, o.room);
+  if (o["request-id"] !== undefined) {
+    if (!uuid.test(o["request-id"]) || !o.catalog || o.tmdb || o["max-mb"] || o["timeout-min"]) throw new Error("Invalid catalogue request.");
+    const request = check(await db.from("torrent_requests").select("room_id,catalog_id,status,requested_by").eq("id", o["request-id"]).single());
+    if (request.room_id !== o.room || request.catalog_id !== o.catalog || request.status !== "importing" || request.requested_by !== owner) throw new Error("Catalogue request does not match this import.");
+  }
   // Check the migration exists before starting a large transfer.
   const { error: preflight } = await db.rpc("check_torrent_import_room", { p_room: o.room });
   if (preflight) throw new Error("Torrent import database setup is missing or the room owner is not authorized. Apply the migration and retry.");
   const dir = await mkdtemp(path.join(tmpdir(), "afterhours-torrent-"));
-  const id = randomUUID();
+  const id = o["request-id"] || randomUUID();
   let key;
   let queued = false;
   try {
