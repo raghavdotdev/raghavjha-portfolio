@@ -5,11 +5,12 @@ import path from "node:path";
 import { PrivateStore, pickReviewedVideo, waitReady } from "./download.mjs";
 import { StreamProblem } from "./stream-core.mjs";
 import { probeMp4 } from "./stream-probe.mjs";
+import { startSeekableHls } from "./stream-seek.mjs";
 import { startProgressiveHls } from "./stream-transcode.mjs";
 
 const MAX_BYTES = 2_000_000_000;
 /** Only called with a pinned reviewed-catalogue magnet from the private CLI. */
-export async function openReviewedStream(magnet,signal,{localPeer, transcode = false, reviewedFile} = {}) {
+export async function openReviewedStream(magnet,signal,{localPeer, transcode = false, seekable = false, reviewedFile} = {}) {
   const dir = await mkdtemp(path.join(tmpdir(),"afterhours-stream-"));
   let client, closing, conversion;
   const abort = new AbortController();
@@ -36,7 +37,10 @@ export async function openReviewedStream(magnet,signal,{localPeer, transcode = f
     const direct = await probeMp4(file,combined);
     if (!direct) {
       if (!transcode) throw new StreamProblem(415,"This edition needs the existing download and conversion workflow");
-      conversion = await startProgressiveHls(file,path.join(dir,"hls"),combined,{adaptive:true});
+      if (seekable) {
+        try { conversion = await startSeekableHls(file,combined); } catch { if (combined.aborted) throw combined.reason; }
+      }
+      conversion ??= await startProgressiveHls(file,path.join(dir,"hls"),combined,{adaptive:true});
       if (combined.aborted) { await conversion.close(); throw combined.reason; }
       return { ...conversion, close: async () => { signal.removeEventListener("abort",stop); await close(); } };
     }

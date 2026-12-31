@@ -12,7 +12,7 @@ do not put the peer worker alongside sensitive internal services.
 2. Install the lockfile dependencies with `npm ci` and
    `npm --prefix media/torrent ci`. Run the unit, worker and local Supabase
    database tests before accepting traffic.
-3. Review and apply the existing progressive-playback SQL migration on a
+3. Review and apply the progressive-playback and episode-source SQL migrations on a
    test Supabase project first. Never give Supabase/S3 secrets to the peer worker.
 4. Copy `stream.env.example` to `/etc/afterhours/stream.env` as a root-only
    file (0600) and set a fresh random worker secret (e.g. 32 random bytes,
@@ -34,9 +34,8 @@ do not put the peer worker alongside sensitive internal services.
    room members can play, pause, seek and recover, and a stranger cannot
    access MP4, the HLS playlist, or any segment. Never open port 8788 to the internet.
 7. Set `AFTERHOURS_LIVE_TRANSCODE=1` in **both** private environments and
-   restart only after direct playback passes. Converted streams are single
-   360p-or-lower HLS EVENT playlists; only already-published segments are
-   seekable, and unsupported inputs still require the import workflow.
+   restart only after direct playback passes. Converted streams use 240p/360p HLS EVENT playlists. Only already-published segments are seekable in EVENT mode.
+8. On the isolated worker only, optionally set `AFTERHOURS_SEEKABLE_HLS=1` and restart. Indexed containers with a successful bounded probe expose an on-demand VOD timeline. Verify out-of-order seeking and quality switching on two browsers; a failed index probe falls back to EVENT mode. Allow only the worker’s ephemeral, token-protected loopback input bridge in addition to the fixed gateway. No public listener is required.
 
 A production host, TLS ingress, firewall configuration, actual database migration,
 and live two-client test are environment-specific and have not been provisioned

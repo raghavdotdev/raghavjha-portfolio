@@ -99,7 +99,7 @@ export function useWatch(video: HTMLVideoElement | null, source: Source | null) 
     if (!v || !st.source_id || c.ready !== st.source_id) return;
     const now = serverNow();
     const growing = player.current?.snapshot.growing === true;
-    const duration = growing ? (player.current?.snapshot.publishedEnd ?? (Number.isFinite(v.duration) ? v.duration : 0)) : Number.isFinite(v.duration) ? v.duration : 0;
+    const duration = growing ? (player.current?.snapshot.publishedEnd ?? (Number.isFinite(v.duration) ? v.duration : 0)) : Number.isFinite(v.duration) ? v.duration : player.current?.snapshot.publishedEnd ?? 0;
     const target = Math.max(0, expectedPosition(st, now));
     const wanted = st.playing && !st.held;
     const atEnd = !growing && duration > 0 && target >= duration - 0.15;

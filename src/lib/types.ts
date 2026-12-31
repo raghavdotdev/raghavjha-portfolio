@@ -7,6 +7,7 @@ export type Source = {
   provider: "bundled" | "direct" | "archive" | "storage" | "local" | "configured" | "managed" | "reviewed_torrent";
   kind: "mp4" | "hls" | "file"; ref: string; license: string; attribution: string;
   still: string | null; tmdb_id: number | null; media_type: "movie" | "tv" | null;
+  season_number?: number | null; episode_number?: number | null;
   duration_s: number | null; renditions: Rendition[]; subtitles: SubtitleRef[];
   status: "uploading" | "processing" | "ready" | "failed"; error: string | null; created_at: string;
 };
@@ -28,6 +29,7 @@ export type MovieNight = { id: string; title: string; source_id: string | null; 
 /** What the server hands the player once access has been checked. */
 export type Playable = {
   id: string; kind: "mp4" | "hls" | "file"; url: string;
+  timeline?: "event" | "seekable";
   variants: { height: number; kbps: number; url: string }[];
   subtitles: { lang: string; label: string; url: string }[];
 };

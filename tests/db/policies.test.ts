@@ -189,3 +189,19 @@ describe("private torrent imports", () => {
   });
 });
 
+
+describe("episode source identity",()=>{
+  it("enforces exact episode coordinates and existing room/source rights",async()=>{
+    const row = {room_id:room,uploaded_by:owner.id,title:"Owned episode",provider:"local",kind:"file",ref:"episode.mp4",rights_confirmed:true,tmdb_id:42,media_type:"tv",season_number:0,episode_number:1};
+    const created=await owner.c.from("media_sources").insert(row).select("id,season_number,episode_number").single();
+    expect(created.error).toBeNull();
+    expect(created.data).toMatchObject({season_number:0,episode_number:1});
+    expect((await stranger.c.from("media_sources").select("id").eq("id",created.data!.id)).data).toEqual([]);
+    expect((await friend.c.from("media_sources").select("id").eq("id",created.data!.id)).data).toHaveLength(1);
+    for(const invalid of [{season_number:null},{episode_number:0},{media_type:"movie"},{rights_confirmed:false},{provider:"reviewed_torrent",kind:"mp4",ref:"sintel"}]){
+      expect((await owner.c.from("media_sources").insert({...row,...invalid})).error).not.toBeNull();
+    }
+    expect((await stranger.c.from("media_sources").insert({...row,uploaded_by:stranger.id})).error).not.toBeNull();
+    await owner.c.from("media_sources").delete().eq("id",created.data!.id);
+  });
+});

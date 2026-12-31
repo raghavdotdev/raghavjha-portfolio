@@ -20,14 +20,20 @@ export function parseEpisodeIdentifier(id: unknown, season: unknown, episode: un
 }
 
 export type AvailabilityRow = Pick<Source,
-  "id" | "room_id" | "tmdb_id" | "media_type" | "title" | "status" | "provider" | "kind" | "renditions" | "duration_s"
+  "id" | "room_id" | "tmdb_id" | "media_type" | "title" | "status" | "provider" | "kind" | "renditions" | "duration_s" | "season_number" | "episode_number"
 > & { rights_confirmed: boolean };
 
 /** Input must come from the authenticated user's room query. Do not return URLs,
  * storage references, signing tokens, or provider credentials from this function.
  */
-export function availableSources(rows: AvailabilityRow[], media: MediaIdentifier, roomId: string) {
-  return rows.filter(row => row.tmdb_id === media.id && row.media_type === media.type &&
+export type CatalogueIdentity = MediaIdentifier | EpisodeIdentifier;
+export function matchesIdentity(row: Pick<Source, "tmdb_id" | "media_type" | "season_number" | "episode_number">, media: CatalogueIdentity) {
+  return media.type === "episode"
+    ? row.tmdb_id === media.seriesId && row.media_type === "tv" && row.season_number === media.season && row.episode_number === media.episode
+    : row.tmdb_id === media.id && row.media_type === media.type && row.season_number == null && row.episode_number == null;
+}
+export function availableSources(rows: AvailabilityRow[], media: CatalogueIdentity, roomId: string) {
+  return rows.filter(row => matchesIdentity(row, media) &&
     row.status === "ready" && row.rights_confirmed === true &&
     (row.room_id === null || row.room_id === roomId))
     .sort((a, b) => Number(b.provider === "managed") - Number(a.provider === "managed") ||

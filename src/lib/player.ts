@@ -78,7 +78,7 @@ export class Player {
     this.unload();
     const token = ++this.token;
     this.src = src; this.lowData = o.lowData; this.resumeAt = o.startAt; this.lastProgress = Date.now();
-    this.set({ ...PLAYER_IDLE, status: "loading", quality: o.quality, growing: src.kind === "hls" && src.url.startsWith("/api/reviewed-hls/") });
+    this.set({ ...PLAYER_IDLE, status: "loading", quality: o.quality, growing: src.kind === "hls" && src.url.startsWith("/api/reviewed-hls/") && src.timeline !== "seekable" });
     if (src.kind === "file") {
       if (!o.file) return;
       this.objectUrl = URL.createObjectURL(o.file);

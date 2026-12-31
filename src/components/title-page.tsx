@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useData } from "@/lib/data-usage";
 import { runtime } from "@/lib/format";
+import { matchesIdentity } from "@/lib/media-identifiers";
 import type { CatalogDetail, CatalogEpisode, WatchProvider } from "@/lib/types";
 import { backdrop, NoCatalogue, poster, sourceFor, useTmdb, WatchlistButton } from "./cards";
 import { useRoom } from "./room-provider";
@@ -76,6 +77,8 @@ function Providers({ where, list }: { where: string; list: WatchProvider[] }) {
 
 
 function EpisodeBrowser({ title }: { title: CatalogDetail }) {
+  const { sources } = useRoom();
+  const base = useBase();
   const seasons = title.seasons ?? [];
   const [season, setSeason] = useState(seasons.find(s => s.number === 1)?.number ?? seasons[0].number);
   const [selected, setSelected] = useState<number | null>(null);
@@ -93,7 +96,10 @@ function EpisodeBrowser({ title }: { title: CatalogDetail }) {
       {selected === e.number && <div className="mt-2 text-sm text-ash"><p>{detail.data?.overview || e.overview || "No description yet."}</p>
         {e.airDate && <p>{e.airDate}</p>}{detail.data?.imdbId && <p>IMDb: {detail.data.imdbId}</p>}
         {detail.error && <p>{detail.error} <Button tone="quiet" onClick={detail.retry}>Retry</Button></p>}
-        <p className="mt-2">Episode metadata only. Playback requires a separately authorized episode copy.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {sources.filter(s => s.status === "ready" && matchesIdentity(s,{namespace:"tmdb",type:"episode",seriesId:title.tmdb_id,season,episode:e.number})).map(s => <Link key={s.id} href={`${base}/film/${s.id}`} className={btn("primary")}><Play size={16} />{s.title}</Link>)}
+          <Link href={`${base}/add?type=tv&tmdb=${title.tmdb_id}&season=${season}&episode=${e.number}&title=${encodeURIComponent((title.title+" · S"+season+" E"+e.number+" · "+e.name).slice(0,200))}`} className={btn("quiet")}><Plus size={16} />Add authorized episode copy</Link>
+        </div>
       </div>}
     </div>)}
     {data?.episodes.length === 0 && <p>No episodes listed.</p>}

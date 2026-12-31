@@ -75,22 +75,23 @@ export async function relayReviewedStream(source: SourceRow, req: Request, reque
 
 /** Ask the same loopback worker to choose direct MP4 or its bounded HLS conversion.
  * The caller must already have authorized the source row. */
-export async function reviewedPlaybackMode(source: SourceRow, request: typeof fetch = fetch): Promise<"mp4" | "hls"> {
+export async function reviewedPlaybackMode(source: SourceRow, request: typeof fetch = fetch): Promise<{mode:"mp4"} | {mode:"hls";timeline:"seekable"|"event"}> {
   const config = reviewedStreamConfig();
   if (!config || !isReviewedStream(source)) throw new Error("Progressive playback unavailable");
-  if (process.env.AFTERHOURS_LIVE_TRANSCODE !== "1") return "mp4";
+  if (process.env.AFTERHOURS_LIVE_TRANSCODE !== "1") return {mode:"mp4"};
   try {
     const result = await request(`http://127.0.0.1:${config.port}/playback/${source.ref}`, {
       headers: { Authorization: `Bearer ${config.secret}` }, redirect: "error", cache: "no-store",
-      signal: AbortSignal.timeout(80_000),
+      signal: AbortSignal.timeout(110_000),
     });
     const length = Number(result.headers.get("content-length"));
     if (!result.ok || result.headers.get("content-type") !== "application/json" || !Number.isSafeInteger(length) || length < 1 || length > 128) {
       await result.body?.cancel().catch(() => {});
       throw new Error("Invalid playback mode");
     }
-    const mode: unknown = (await result.json()).mode;
-    if (mode === "mp4" || mode === "hls") return mode;
+    const body = await result.json();
+    if (body.mode === "mp4") return {mode:"mp4"};
+    if (body.mode === "hls") return {mode:"hls",timeline:body.timeline === "seekable" ? "seekable" : "event"};
   } catch { /* Give the viewer the same safe, actionable error. */ }
   throw new Error("The private streaming worker is unavailable. Try again or import and convert.");
 }

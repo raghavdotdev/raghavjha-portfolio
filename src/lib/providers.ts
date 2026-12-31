@@ -29,7 +29,7 @@ export const mediaRegistry = new MediaProviderRegistry<SourceRow>()
   .register({ id: "reviewed_torrent", name: "Reviewed progressive stream", getSources: async (s) => {
     if (!reviewedStreamConfig() || !isReviewedStream(s)) throw new Error("Progressive playback is unavailable. Use the reviewed import option.");
     const mode = await reviewedPlaybackMode(s);
-    return mode === "hls" ? one(s, `/api/reviewed-hls/${s.id}/index.m3u8`, "hls") : one(s, `/api/reviewed-stream/${s.id}`);
+    return mode.mode === "hls" ? one(s, `/api/reviewed-hls/${s.id}/index.m3u8`, "hls").map(row=>({...row,timeline:mode.timeline})) : one(s, `/api/reviewed-stream/${s.id}`);
   } })
   .register({
     id: "archive", name: "The Internet Archive",

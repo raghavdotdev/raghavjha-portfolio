@@ -8,6 +8,7 @@ export interface MediaSource {
   type: "mp4" | "hls";
   /** Height in lines (360, 720…). Leave out for HLS, whose playlist lists its own. */
   quality?: number;
+  timeline?: "event" | "seekable";
   /** kbit/s. Drives the data counter and estimates. */
   bitrate?: number;
 }
@@ -53,9 +54,10 @@ export class MediaProviderRegistry<Film> {
 }
 
 /** Shapes a provider's answer for the synced player. */
-export function toPlayable(sources: MediaSource[]): Pick<Playable, "kind" | "url" | "variants"> {
+export function toPlayable(sources: MediaSource[]): Pick<Playable, "kind" | "url" | "variants" | "timeline"> {
   const hls = sources.find((s) => s.type === "hls");
-  if (hls) return { kind: "hls", url: hls.url, variants: [] };
+  if (hls) return { kind: "hls", url: hls.url, variants: [], ...(hls.timeline ? {timeline:hls.timeline} : {}) };
   const variants = sources.flatMap((s) => (s.quality ? [{ height: s.quality, kbps: s.bitrate ?? 0, url: s.url }] : [])).sort((a, b) => a.height - b.height);
   return { kind: "mp4", url: variants.at(-1)?.url ?? sources[0].url, variants };
 }
+

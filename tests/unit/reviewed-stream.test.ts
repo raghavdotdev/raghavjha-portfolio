@@ -147,3 +147,10 @@ it("accepts adaptive manifests and rejects cross-variant and external paths", as
     expect((await relayReviewedHls(source,asset,req(),fetcher)).status).toBe(status);
   }
 });
+
+it("propagates the worker’s indexed timeline without treating it as growing EVENT media", async () => {
+  vi.stubEnv("AFTERHOURS_LIVE_TRANSCODE","1");
+  const body=JSON.stringify({mode:"hls",timeline:"seekable"});
+  vi.stubGlobal("fetch",vi.fn<typeof fetch>().mockResolvedValue(new Response(body,{headers:{"Content-Type":"application/json","Content-Length":String(body.length)}})));
+  expect(await resolve(source)).toMatchObject({kind:"hls",timeline:"seekable",url:`/api/reviewed-hls/${source.id}/index.m3u8`});
+});

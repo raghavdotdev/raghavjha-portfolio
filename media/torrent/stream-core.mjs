@@ -102,7 +102,7 @@ export function createStreamingServer({ pool, catalogue, secret, readTimeoutMs =
       if (lease.signal.aborted) abortLease();
       const { session } = lease;
       if (match[1] === "playback") {
-        const body = JSON.stringify({mode:session.mode ?? "mp4"});
+        const body = JSON.stringify({mode:session.mode ?? "mp4",...(session.timeline === "seekable" ? {timeline:"seekable"} : {})});
         res.setHeader("Content-Type","application/json");
         res.setHeader("Content-Length",Buffer.byteLength(body));
         res.end(req.method==="HEAD" ? undefined : body);

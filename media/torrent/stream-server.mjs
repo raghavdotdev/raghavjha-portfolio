@@ -16,7 +16,7 @@ const pool = createSessionPool({
   open: (id, signal) => {
     if (!catalogue.has(id)) throw new StreamProblem(404,"Unknown reviewed film");
     const item = CATALOG.find(film => film.id === id);
-    return openReviewedStream(resolveCatalog({catalog:id}).magnet,signal,{reviewedFile:item.file,transcode:process.env.AFTERHOURS_LIVE_TRANSCODE === "1"});
+    return openReviewedStream(resolveCatalog({catalog:id}).magnet,signal,{reviewedFile:item.file,seekable:process.env.AFTERHOURS_SEEKABLE_HLS === "1",transcode:process.env.AFTERHOURS_LIVE_TRANSCODE === "1"});
   }
 });
 const server = createStreamingServer({pool,catalogue,secret});

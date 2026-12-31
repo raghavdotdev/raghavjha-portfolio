@@ -39,3 +39,18 @@ it("identifies episodes without treating their series as a playable copy", () =>
   expect(parseEpisodeIdentifier("42","0","1")).toEqual({namespace:"tmdb",type:"episode",seriesId:42,season:0,episode:1});
   for (const [id,s,e] of [["42","-1","1"],["42","01","1"],["42","1","0"],["42","1","1e2"],["2147483648","1","1"]]) expect(parseEpisodeIdentifier(id,s,e)).toBeNull();
 });
+
+it("selects only the exact episode and prevents a series lookup returning a random episode", () => {
+  const tv = parseMediaIdentifier("tv","42")!;
+  const ep = parseEpisodeIdentifier("42","2","3")!;
+  const rows = [
+    row({id:"series",media_type:"tv"}),
+    row({id:"correct",media_type:"tv",season_number:2,episode_number:3}),
+    row({id:"other-episode",media_type:"tv",season_number:2,episode_number:4}),
+    row({id:"other-season",media_type:"tv",season_number:1,episode_number:3}),
+    row({id:"private",media_type:"tv",season_number:2,episode_number:3,room_id:"other"}),
+    row({id:"not-authorized",media_type:"tv",season_number:2,episode_number:3,rights_confirmed:false}),
+  ];
+  expect(availableSources(rows,tv,room).map(s=>s.id)).toEqual(["series"]);
+  expect(availableSources(rows,ep,room).map(s=>s.id)).toEqual(["correct"]);
+});

@@ -16,7 +16,7 @@ export const backdrop = (p: string, low: boolean) => `${TMDB_IMG}/${low ? "w300"
 
 /** The room's video for a TMDB title. One an administrator linked wins over the built-in library. */
 export function sourceFor(sources: Source[], t: { tmdb_id: number | null; media_type: string | null }) {
-  const all = t.tmdb_id ? sources.filter((s) => s.tmdb_id === t.tmdb_id && s.media_type === t.media_type) : [];
+  const all = t.tmdb_id ? sources.filter((s) => s.tmdb_id === t.tmdb_id && s.media_type === t.media_type && s.season_number == null && s.episode_number == null) : [];
   return all.find((s) => s.provider === "managed" && s.status === "ready") ?? all.find((s) => s.status === "ready") ?? all[0];
 }
 
@@ -130,3 +130,4 @@ export function NoCatalogue() {
     </div>
   );
 }
+

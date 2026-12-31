@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { bytes } from "@/lib/format";
+import type { EpisodeIdentifier } from "@/lib/media-identifiers";
 import type { ArchiveCandidate } from "@/lib/archive-discovery";
 import { probeLink, probeVideo } from "@/lib/probe";
 import { labelLevels } from "@/lib/quality";
@@ -13,7 +14,7 @@ import { TorrentRequests } from "./torrent-requests";
 
 type Mode = "link" | "archive" | "upload" | "local" | "provider";
 
-export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }: { title: string; year: number | null; tmdb: number | null; type: "movie" | "tv"; initialArchive?: boolean }) {
+export function AddFilm({ title: t0, year, tmdb, type, episode, initialArchive = false }: { title: string; year: number | null; tmdb: number | null; type: "movie" | "tv"; episode?: EpisodeIdentifier | null; initialArchive?: boolean }) {
   const { room, meId, refresh } = useRoom();
   const { storage, providers, admin } = useFeatures();
   const router = useRouter();
@@ -48,6 +49,7 @@ export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }:
     const { error } = await supabase().from("media_sources").insert({
       id, room_id: room.id, uploaded_by: meId, rights_confirmed: true, title: title.trim(), year, status: "ready", license: "Shared with permission",
       ...(tmdb ? { tmdb_id: tmdb, media_type: type } : {}), ...row,
+      ...(episode ? { tmdb_id: episode.seriesId, media_type: "tv", season_number: episode.season, episode_number: episode.episode } : {}),
     });
     if (error) throw new Error("That could not be saved to your room.");
     await refresh("sources");
@@ -56,6 +58,7 @@ export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }:
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setError(""); setProgress(0);
     try {
+      if (!rights) throw new Error("Confirm that you have permission to use this copy.");
       if (mode === "link") {
         const u = new URL(url);
         if (u.protocol !== "https:" && u.hostname !== "localhost") throw new Error("The link must start with https://");
@@ -85,7 +88,7 @@ export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }:
         const info = await probeVideo(obj).catch(() => null);
         URL.revokeObjectURL(obj);
         if (!info && !convert) throw new Error("Browsers cannot play this file directly. Turn on conversion.");
-        const r = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room: room.id, title, filename: file.name, type: file.type, size: file.size, rights: true }) });
+        const r = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room: room.id, title, filename: file.name, type: file.type, size: file.size, rights: true, ...(tmdb ? { media: episode ? {type:"episode", id:episode.seriesId, season:episode.season, episode:episode.episode} : {type,id:tmdb} } : {}) }) });
         const j = await r.json();
         if (!r.ok) throw new Error(j.error);
         setBusy("Uploading");
@@ -114,7 +117,8 @@ export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }:
   const picker = <label className="block"><span className="mb-1.5 block text-sm text-ash">Video file</span><input type="file" accept="video/*,.mkv" required onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[._]+/g, " ").slice(0, 200)); }} className="field file:mr-4 file:rounded-full file:border-0 file:bg-blush/15 file:px-4 file:py-1.5 file:text-cream" />{file && <span className="mt-1 block text-sm text-ash">{bytes(file.size)}</span>}</label>;
   return (
     <div className="max-w-3xl pt-6">
-      <h1 className="text-5xl">Add a film</h1>
+      <h1 className="text-5xl">{episode ? "Add an episode" : "Add a film"}</h1>
+      {episode && <p className="mt-3 text-ash">Season {episode.season}, episode {episode.episode} · link or upload the exact copy you are authorized to share.</p>}
       <div role="radiogroup" aria-label="Where is it?" className="mt-7 grid gap-3 sm:grid-cols-2">
         {tabs.map(([m, l, h]) => <button key={m} role="radio" aria-checked={mode === m} disabled={!!busy} onClick={() => { setMode(m); setError(""); }} className={`rounded-2xl border p-4 text-left transition-colors ${mode === m ? "border-rose bg-rose/10" : "border-blush/12 hover:border-blush/30"}`}><span className="block font-medium">{l}</span><span className="mt-1 block text-sm text-ash">{h}</span></button>)}
       </div>
@@ -146,10 +150,11 @@ export function AddFilm({ title: t0, year, tmdb, type, initialArchive = false }:
         {busy === "Uploading" && <div className="h-2 overflow-hidden rounded-full bg-blush/12"><i className="block h-full bg-rose transition-[width]" style={{ width: `${progress * 100}%` }} /></div>}
         <Button busy={!!busy} disabled={mode === "upload" && !storage}>{busy ? `${busy}${busy === "Uploading" ? ` ${Math.round(progress * 100)}%` : ""}` : "Add to our room"}</Button>
       </form>
-      {admin && room.owner_id === meId && <TorrentRequests />}
+      {!episode && admin && room.owner_id === meId && <TorrentRequests />}
     </div>
   );
 }
 function Text({ label, value, onChange, ...p }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & { label: string; onChange: (v: string) => void }) {
   return <label className="block"><span className="mb-1.5 block text-sm text-ash">{label}</span><input required {...p} value={value} onChange={(e) => onChange(e.target.value)} maxLength={2000} className="field" /></label>;
 }
+

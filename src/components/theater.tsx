@@ -86,7 +86,7 @@ export function Theater() {
     const t = setInterval(() => {
       let loaded = 0;
       for (let i = 0; i < video.buffered.length; i++) if (video.buffered.start(i) <= video.currentTime + 0.5) loaded = Math.max(loaded, video.buffered.end(i));
-      const duration = w.snap.growing ? (w.snap.publishedEnd ?? (video.seekable.length ? video.seekable.end(video.seekable.length - 1) : 0)) : Number.isFinite(video.duration) ? video.duration : film?.duration_s ?? 0;
+      const duration = w.snap.growing ? (w.snap.publishedEnd ?? (video.seekable.length ? video.seekable.end(video.seekable.length - 1) : 0)) : Number.isFinite(video.duration) ? video.duration : w.snap.publishedEnd ?? film?.duration_s ?? 0;
       setTime({ now: video.readyState > 0 ? video.currentTime : expectedPosition(playback, serverNow()), duration, loaded });
     }, 500);
     return () => clearInterval(t);

@@ -60,3 +60,20 @@ test("selects the live HLS conversion path for a reviewed test MKV from a loopba
     assert.match(media.body.toString(),new RegExp(variant+"-segment-00000\\.ts"));
   }
 });
+
+test("indexed on-demand HLS works through the real WebTorrent file reader",{timeout:45000},async t=>{
+  const dir=await mkdtemp(path.join(tmpdir(),"afterhours-indexed-torrent-"));
+  const seeder=new WebTorrent({dht:false,tracker:false,lsd:false,natUpnp:false,natPmp:false,utp:false,webSeeds:false,utPex:false});
+  const abort=new AbortController();let session;
+  t.after(async()=>{abort.abort();await session?.close();await new Promise(r=>seeder.destroy(r));await rm(dir,{recursive:true,force:true});});
+  const filename=path.join(dir,"indexed.mkv");
+  execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","testsrc2=s=640x360:r=24","-t","28","-an","-c:v","libx264","-preset","ultrafast","-g","48","-b:v","2M","-pix_fmt","yuv420p",filename]);
+  const torrent=await new Promise((resolve,reject)=>{seeder.once("error",reject);seeder.seed(filename,{announce:[],private:true},resolve);});
+  session=await openReviewedStream(torrent.torrentFile,abort.signal,{localPeer:"127.0.0.1:"+seeder.torrentPort,transcode:true,seekable:true});
+  assert.equal(session.timeline,"seekable");
+  const playlist=await session.asset("v0.m3u8",abort.signal);
+  assert.match(playlist.body.toString(),/#EXT-X-ENDLIST/);
+  const segment=await session.asset("v0-segment-00005.ts",abort.signal);
+  assert.equal(segment.type,"video/mp2t");
+  assert.ok(segment.length>1000);
+});
