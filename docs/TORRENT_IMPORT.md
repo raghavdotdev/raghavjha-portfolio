@@ -1,6 +1,6 @@
 # Private torrent-to-HLS import
 
-This optional local operator tool imports a video that you have permission to obtain, share in both locations, and upload to peers. It accepts a BitTorrent v1 magnet or a local .torrent descriptor; no torrent index or automatic movie search is included. It does not need a public playback server and never exposes torrent links to viewers.
+This optional local operator tool imports a video that you have permission to obtain, share in both locations, and upload to peers. It accepts a BitTorrent v1 magnet or a local .torrent descriptor; a small reviewed catalogue of open movies is included. No unrestricted torrent index or commercial movie search is included. It does not need a public playback server and never exposes torrent links to viewers.
 
 ## Architecture
 
@@ -25,6 +25,18 @@ npm --prefix media/torrent ci
 ```
 
 FFmpeg must be installed on the operator and converter machines. Do not run the importer on Vercel or expose the service-role key in a browser.
+
+## Find a movie from the reviewed catalogue
+
+The built-in catalogue lists three open films from [WebTorrent's published free torrents](https://webtorrent.io/free-torrents): Big Buck Bunny, Sintel and Tears of Steel. Each entry includes the filmmaker's licence page and a pinned BitTorrent v1 infohash. Search is local and never queries unreviewed indexes. The original credits must be retained; this pipeline transcodes the full video without trimming. Availability still depends on peers and has not been tested against public swarms.
+
+```bash
+node media/torrent/import.mjs --list-catalog
+node media/torrent/import.mjs --find "Sintel"
+node --env-file=.env.worker media/torrent/import.mjs --room ROOM_UUID --catalog sintel --confirm-rights
+```
+
+The last command selects the reviewed edition, fills its title and attribution, and queues it for the same private HLS conversion workflow. An optional `--tmdb ID` associates it with a catalogue movie; verify the match yourself. `--confirm-rights` is still required. This is an operator CLI, not a browser import button. New curated entries should be reviewed against an explicit rights-holder licence and exact published infohash before adding them; do not use the film title alone as evidence of rights.
 
 ## Import
 

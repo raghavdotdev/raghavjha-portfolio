@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { torrentInput, MAX_BYTES } from "./input.mjs";
 import { downloadInChild } from "./download-process.mjs";
+import { formatCatalog, resolveCatalog } from "./catalog.mjs";
 
 const usage = `Import a video you have permission to obtain, share and upload to peers.
 Usage:
@@ -17,6 +18,9 @@ Usage:
     --room ROOM_UUID --title "Film title" --license "Rights/permission" \\
     --torrent /path/to/authorized.torrent --confirm-rights
   Use --magnet instead of --torrent for an authorized magnet.
+  node media/torrent/import.mjs --list-catalog
+  node media/torrent/import.mjs --find "Sintel"
+  node --env-file=.env.worker media/torrent/import.mjs --room ROOM_UUID --catalog sintel --confirm-rights
 Optional: --file EXACT_VIDEO_NAME (required for ambiguous torrents), --tmdb MOVIE_ID,
           --max-mb 2000 (up to 5000), --timeout-min 45 (up to 180).
 The existing conversion worker prepares HLS after the import.`;
@@ -50,13 +54,19 @@ async function durationOf(file) {
 }
 
 async function main() {
-  const { values: o } = parseArgs({ options: {
+  const { values: args } = parseArgs({ options: {
+    catalog: { type: "string" }, find: { type: "string" }, "list-catalog": { type: "boolean" },
     room: { type: "string" }, title: { type: "string" }, license: { type: "string" },
     torrent: { type: "string" }, magnet: { type: "string" }, file: { type: "string" },
     tmdb: { type: "string" }, "max-mb": { type: "string" }, "timeout-min": { type: "string" },
     "confirm-rights": { type: "boolean" }, help: { type: "boolean", short: "h" },
   } });
-  if (o.help) { console.log(usage); return; }
+  if (args.help) { console.log(usage); return; }
+  if (args["list-catalog"] || args.find !== undefined) {
+    if (Object.keys(args).some((key) => !["list-catalog", "find"].includes(key))) throw new Error("Catalogue search does not accept import options.");
+    console.log(formatCatalog(args.find)); return;
+  }
+  const o = resolveCatalog(args);
   if (!o["confirm-rights"] || !uuid.test(o.room ?? "") || !o.title?.trim() || o.title.length > 200 || !o.license?.trim() || o.license.length > 200) throw new Error(usage);
   const limit = positive(o["max-mb"], 2000, MAX_BYTES / 1e6) * 1e6;
   const timeoutMs = positive(o["timeout-min"], 45, 180) * 60_000;
