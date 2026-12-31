@@ -72,3 +72,75 @@ export async function relayReviewedStream(source: SourceRow, req: Request, reque
   if (upstream.status === 206 && contentRange) out.set("Content-Range", contentRange);
   return new Response(req.method === "HEAD" ? null : upstream.body, { status: upstream.status, headers: out });
 }
+
+/** Ask the same loopback worker to choose direct MP4 or its bounded HLS conversion.
+ * The caller must already have authorized the source row. */
+export async function reviewedPlaybackMode(source: SourceRow, request: typeof fetch = fetch): Promise<"mp4" | "hls"> {
+  const config = reviewedStreamConfig();
+  if (!config || !isReviewedStream(source)) throw new Error("Progressive playback unavailable");
+  if (process.env.AFTERHOURS_LIVE_TRANSCODE !== "1") return "mp4";
+  try {
+    const result = await request(`http://127.0.0.1:${config.port}/playback/${source.ref}`, {
+      headers: { Authorization: `Bearer ${config.secret}` }, redirect: "error", cache: "no-store",
+      signal: AbortSignal.timeout(80_000),
+    });
+    const length = Number(result.headers.get("content-length"));
+    if (!result.ok || result.headers.get("content-type") !== "application/json" || !Number.isSafeInteger(length) || length < 1 || length > 128) {
+      await result.body?.cancel().catch(() => {});
+      throw new Error("Invalid playback mode");
+    }
+    const mode: unknown = (await result.json()).mode;
+    if (mode === "mp4" || mode === "hls") return mode;
+  } catch { /* Give the viewer the same safe, actionable error. */ }
+  throw new Error("The private streaming worker is unavailable. Try again or import and convert.");
+}
+
+const isHlsAsset = (value: string) => value === "index.m3u8" || /^segment-\d{5}\.ts$/.test(value);
+export async function relayReviewedHls(source: SourceRow, asset: string, req: Request, request: typeof fetch = fetch) {
+  if (!isReviewedStream(source) || !isHlsAsset(asset)) return failure(404, "Not found", req.method);
+  const config = reviewedStreamConfig();
+  if (!config || process.env.AFTERHOURS_LIVE_TRANSCODE !== "1") return failure(503, "Live conversion is disabled", req.method);
+  if (!["GET","HEAD"].includes(req.method)) return failure(405, "Method not allowed", req.method);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 80_000);
+  let upstream: Response;
+  try {
+    upstream = await request(`http://127.0.0.1:${config.port}/hls/${source.ref}/${asset}`, {
+      method: req.method, headers: { Authorization: `Bearer ${config.secret}` },
+      cache: "no-store", redirect: "error", signal: AbortSignal.any([req.signal, controller.signal]),
+    });
+  } catch { return failure(503, "Live conversion unavailable; use the import option.", req.method); }
+  finally { clearTimeout(timer); }
+  const reject = async (status: number) => {
+    await upstream.body?.cancel().catch(() => {});
+    return failure(status, "Converted media unavailable; try again or use the import option.", req.method);
+  };
+  if (upstream.status !== 200) return reject(upstream.status === 404 ? 404 : 503);
+  const playlist = asset === "index.m3u8";
+  const type = playlist ? "application/vnd.apple.mpegurl" : "video/mp2t";
+  const length = Number(upstream.headers.get("content-length"));
+  if (upstream.headers.get("content-type") !== type || !Number.isSafeInteger(length) ||
+      length <= 0 || length > (playlist ? 256_000 : 16_000_000) || upstream.headers.has("content-encoding")) return reject(502);
+  const out = headers(); out.set("Content-Type",type); out.set("Content-Length",String(length));
+  if (req.method === "HEAD") { await upstream.body?.cancel().catch(() => {}); return new Response(null,{headers:out}); }
+  if (!upstream.body) return reject(502);
+  if (!playlist) return new Response(upstream.body,{headers:out});
+  // Prevent any unexpected playlist URI from sending a browser outside this authorized route.
+  const reader = upstream.body.getReader();
+  const data: Uint8Array[] = []; let received = 0;
+  try {
+    for (;;) {
+      const {done,value} = await reader.read();
+      if(done) break;
+      received += value.byteLength;
+      if(received > length) { await reader.cancel(); return failure(502,"Invalid playlist",req.method); }
+      data.push(value);
+    }
+  } catch { return failure(502,"Invalid playlist",req.method); }
+  finally { reader.releaseLock(); }
+  const bytes = Buffer.concat(data);
+  const text = bytes.toString("utf8");
+  if (bytes.length !== length || !text.startsWith("#EXTM3U") || text.split(/\r?\n/).some(line =>
+      line && (line.startsWith("#") ? /URI\s*=/i.test(line) : !/^segment-\d{5}\.ts$/.test(line)))) return failure(502,"Invalid playlist",req.method);
+  return new Response(bytes,{headers:out});
+}

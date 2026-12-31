@@ -4,7 +4,7 @@ import type { Playable, Source } from "./types";
 import { streamProviders, hasStorage, reviewedStreamConfig } from "./env";
 import { MediaProviderRegistry, toPlayable, type MediaSource } from "./media-registry";
 import { signGet } from "./storage";
-import { isReviewedStream } from "./reviewed-stream";
+import { isReviewedStream, reviewedPlaybackMode } from "./reviewed-stream";
 
 /** A source's row plus server-only columns. */
 export type SourceRow = Source & { provider_config: string | null; rights_confirmed: boolean };
@@ -28,7 +28,8 @@ export const mediaRegistry = new MediaProviderRegistry<SourceRow>()
   .register({ id: "direct", name: "This link", getSources: async (s) => one(s, s.ref) })
   .register({ id: "reviewed_torrent", name: "Reviewed progressive stream", getSources: async (s) => {
     if (!reviewedStreamConfig() || !isReviewedStream(s)) throw new Error("Progressive playback is unavailable. Use the reviewed import option.");
-    return one(s, `/api/reviewed-stream/${s.id}`);
+    const mode = await reviewedPlaybackMode(s);
+    return mode === "hls" ? one(s, `/api/reviewed-hls/${s.id}/index.m3u8`, "hls") : one(s, `/api/reviewed-stream/${s.id}`);
   } })
   .register({
     id: "archive", name: "The Internet Archive",

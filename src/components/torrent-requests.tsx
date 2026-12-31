@@ -77,7 +77,7 @@ export function TorrentRequests() {
   }
   return <section className="mt-8 space-y-4 rounded-2xl border border-blush/12 p-5">
     <h2 className="text-2xl">Torrent library</h2>
-    <p className="text-sm text-ash">{progressive ? "Reviewed open films. Try progressive playback at the original quality, or import for adaptive qualities and reliable seeking." : "Reviewed open films. The private worker downloads and converts each film before it becomes playable in your room."}</p>
+    <p className="text-sm text-ash">{progressive ? "Reviewed open films. Try progressive playback (original quality or experimental conversion), or import for adaptive qualities and reliable seeking." : "Reviewed open films. The private worker downloads and converts each film before it becomes playable in your room."}</p>
     <label className="flex gap-3"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-1 size-5 accent-rose" /><span>I have permission to stream, share and upload this film to peers.</span></label>
     {loadError && <p role="alert" className="text-rose">{loadError}</p>}
     {error && <p role="alert" className="text-rose">{error}</p>}
@@ -93,7 +93,7 @@ export function TorrentRequests() {
         {progressive && <div className="flex flex-wrap items-center gap-3">
           {live ? <Link className="text-blush underline" href={`${base}/film/${live.id}`}>Watch progressively</Link> :
             <Button type="button" tone="quiet" busy={busy === "stream:" + film.id} disabled={!rights || !!busy} onClick={() => addProgressive(film.id)}>Add progressive source</Button>}
-          <span className="text-xs text-ash">Original quality · depends on peer availability and codec</span>
+          <span className="text-xs text-ash">Direct or converted quality · depends on peer availability and codec</span>
         </div>}
         {job && <p role="status" className="text-sm text-ash">{status(job)}</p>}
       </div>;

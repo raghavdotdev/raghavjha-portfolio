@@ -5,17 +5,18 @@ import path from "node:path";
 import { PrivateStore, pickVideo, waitReady } from "./download.mjs";
 import { StreamProblem } from "./stream-core.mjs";
 import { probeMp4 } from "./stream-probe.mjs";
+import { startProgressiveHls } from "./stream-transcode.mjs";
 
 const MAX_BYTES = 2_000_000_000;
 /** Only called with a pinned reviewed-catalogue magnet from the private CLI. */
-export async function openReviewedStream(magnet,signal,{localPeer} = {}) {
+export async function openReviewedStream(magnet,signal,{localPeer, transcode = false} = {}) {
   const dir = await mkdtemp(path.join(tmpdir(),"afterhours-stream-"));
-  let client, closing;
+  let client, closing, conversion;
   const abort = new AbortController();
   const combined = AbortSignal.any([signal,abort.signal]);
   const close = () => closing ??= (async () => {
     abort.abort(new Error("Stream session closed"));
-    try { if (client) await new Promise(resolve => client.destroy(() => resolve())); }
+    try { await conversion?.close(); if (client) await new Promise(resolve => client.destroy(() => resolve())); }
     finally { await rm(dir,{recursive:true,force:true}); }
   })();
   const stop = () => { void close().catch(() => {}); };
@@ -32,10 +33,16 @@ export async function openReviewedStream(magnet,signal,{localPeer} = {}) {
     if (localPeer) torrent.once("infoHash", () => torrent.addPeer(localPeer));
     await waitReady(torrent,AbortSignal.any([combined,AbortSignal.timeout(45_000)]));
     const file = pickVideo(torrent.files,undefined,MAX_BYTES);
-    if (!await probeMp4(file,combined)) throw new StreamProblem(415,"This edition needs the existing download and conversion workflow");
+    const direct = await probeMp4(file,combined);
+    if (!direct) {
+      if (!transcode) throw new StreamProblem(415,"This edition needs the existing download and conversion workflow");
+      conversion = await startProgressiveHls(file,path.join(dir,"hls"),combined);
+      if (combined.aborted) { await conversion.close(); throw combined.reason; }
+      return { ...conversion, close: async () => { signal.removeEventListener("abort",stop); await close(); } };
+    }
     if (combined.aborted) throw combined.reason;
     return {
-      length:file.length, contentType:"video/mp4",
+      mode:"mp4", length:file.length, contentType:"video/mp4", healthy:()=>!combined.aborted,
       read(range) { if (combined.aborted) throw new StreamProblem(503,"Peer session disconnected"); return file.createReadStream(range); },
       close: async () => { signal.removeEventListener("abort",stop); await close(); },
     };

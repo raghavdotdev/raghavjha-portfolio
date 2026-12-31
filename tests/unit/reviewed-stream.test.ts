@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { relayReviewedStream } from "@/lib/reviewed-stream";
+import { relayReviewedStream, relayReviewedHls, reviewedPlaybackMode } from "@/lib/reviewed-stream";
 import { resolve, type SourceRow } from "@/lib/providers";
 import { GET, HEAD } from "@/app/api/reviewed-stream/[id]/route";
+import { GET as HLS_GET } from "@/app/api/reviewed-hls/[id]/[asset]/route";
 
 vi.mock("server-only", () => ({}));
 const { requireSource } = vi.hoisted(() => ({ requireSource: vi.fn() }));
@@ -31,6 +32,7 @@ const partial = () => new Response("234", { status: 206, headers: {
 
 beforeEach(() => {
   vi.stubEnv("AFTERHOURS_PROGRESSIVE_ENABLED", "1");
+  vi.stubEnv("AFTERHOURS_LIVE_TRANSCODE", "0");
   vi.stubEnv("AFTERHOURS_STREAM_SECRET", secret);
   vi.stubEnv("AFTERHOURS_STREAM_PORT", "8788");
   vi.stubEnv("VERCEL", "");
@@ -95,4 +97,38 @@ it("requires successful room authorization before GET and HEAD can reach the wor
   fetcher.mockResolvedValue(partial());
   expect((await GET(req("bytes=2-4"), params)).status).toBe(206);
   expect(requireSource).toHaveBeenCalledWith(source.id);
+});
+
+
+it("resolves a converted playlist only after the worker selects HLS", async () => {
+  vi.stubEnv("AFTERHOURS_LIVE_TRANSCODE", "1");
+  const body = JSON.stringify({mode:"hls"});
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(body,{headers:{"Content-Type":"application/json","Content-Length":String(body.length)}}));
+  vi.stubGlobal("fetch",fetcher);
+  expect(await resolve(source)).toMatchObject({kind:"hls",url:`/api/reviewed-hls/${source.id}/index.m3u8`});
+  expect(fetcher).toHaveBeenCalledWith("http://127.0.0.1:8788/playback/sintel",expect.objectContaining({headers:{Authorization:"Bearer "+secret}}));
+  const denied = vi.fn<typeof fetch>();
+  await expect(reviewedPlaybackMode({...source,rights_confirmed:false},denied)).rejects.toThrow(/unavailable/);
+  expect(denied).not.toHaveBeenCalled();
+});
+
+it("validates HLS assets and never forwards user paths, foreign playlist URIs, or cookies", async () => {
+  vi.stubEnv("AFTERHOURS_LIVE_TRANSCODE","1");
+  const fetcher = vi.fn<typeof fetch>();
+  expect((await relayReviewedHls(source,"../secret",req(),fetcher)).status).toBe(404);
+  expect(fetcher).not.toHaveBeenCalled();
+  const playlist = "#EXTM3U\n#EXTINF:4,\nsegment-00000.ts\n";
+  fetcher.mockResolvedValueOnce(new Response(playlist,{headers:{"Content-Type":"application/vnd.apple.mpegurl","Content-Length":String(playlist.length)}}));
+  const r = await relayReviewedHls(source,"index.m3u8",req(),fetcher);
+  expect(r.status).toBe(200);
+  expect(await r.text()).toBe(playlist);
+  expect(fetcher).toHaveBeenCalledWith("http://127.0.0.1:8788/hls/sintel/index.m3u8",expect.objectContaining({headers:{Authorization:"Bearer "+secret}}));
+  const malicious="#EXTM3U\n#EXTINF:4,\nhttps://example.test/video.ts\n";
+  fetcher.mockResolvedValueOnce(new Response(malicious,{headers:{"Content-Type":"application/vnd.apple.mpegurl","Content-Length":String(malicious.length)}}));
+  expect((await relayReviewedHls(source,"index.m3u8",req(),fetcher)).status).toBe(502);
+  requireSource.mockRejectedValue(new Response(null,{status:404}));
+  vi.stubGlobal("fetch",fetcher);
+  fetcher.mockClear();
+  expect((await HLS_GET(req(),{params:Promise.resolve({id:source.id,asset:"segment-00000.ts"})})).status).toBe(404);
+  expect(fetcher).not.toHaveBeenCalled();
 });
