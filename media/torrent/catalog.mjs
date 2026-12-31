@@ -5,6 +5,7 @@ import { cleanMagnet } from "./input.mjs";
 export const CATALOG = Object.freeze([
   {
     "id": "big-buck-bunny",
+    "imdbId": "tt1254207",
     "title": "Big Buck Bunny",
     "year": 2008,
     "license": "CC BY 3.0",
@@ -15,6 +16,7 @@ export const CATALOG = Object.freeze([
   },
   {
     "id": "sintel",
+    "imdbId": "tt1727587",
     "title": "Sintel",
     "year": 2010,
     "license": "CC BY 3.0",
@@ -25,6 +27,7 @@ export const CATALOG = Object.freeze([
   },
   {
     "id": "tears-of-steel",
+    "imdbId": "tt2285752",
     "title": "Tears of Steel",
     "year": 2012,
     "license": "CC BY 3.0",
@@ -33,7 +36,7 @@ export const CATALOG = Object.freeze([
     "sourceUrl": "https://webtorrent.io/free-torrents",
     "descriptorUrl": "https://webtorrent.io/torrents/tears-of-steel.torrent"
   }
-].map(Object.freeze));
+].map(item => Object.freeze(item)));
 
 export function findCatalog(query = "") {
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -56,3 +59,4 @@ export function formatCatalog(query) {
   const results = findCatalog(query);
   return results.length ? results.map((film) => `${film.id}\t${film.title} (${film.year})\t${film.license}\n  Rights: ${film.licenseUrl}\n  Source: ${film.sourceUrl}`).join("\n") : "No reviewed catalogue films match. This does not search commercial releases.";
 }
+

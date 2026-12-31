@@ -1,10 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRoom } from "./room-provider";
+import { useBase } from "./shell";
 import { Button } from "./ui";
 
 type SavedAddon = { id: string; name: string; active: boolean };
 type Result = { configured: number; addons: SavedAddon[] };
 export function AddonManager({ room }: { room: string }) {
+  const { sources } = useRoom();
+  const base = useBase();
+  const [sourceId, setSourceId] = useState("");
+  const [preview, setPreview] = useState<{addon:string;sourceId:string;matches:{kind:string;format?:string;metadata:{name?:string;description?:string;filename?:string;videoSize?:number}}[]}|null>(null);
+  const candidates = sources.filter(s=>s.status==="ready" && (s.provider==="reviewed_torrent" || (["direct","managed"].includes(s.provider) && s.tmdb_id && (s.media_type==="movie" || (s.media_type==="tv" && s.season_number!=null && s.episode_number!=null)))));
   const [link, setLink] = useState("");
   const [rights, setRights] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -47,6 +55,17 @@ export function AddonManager({ room }: { room: string }) {
     finally { setBusy(false); }
   }
 
+  async function checkSource(id: string) {
+    if (busy || !sourceId) return;
+    setBusy(true); setStatus(""); setPreview(null);
+    try {
+      const r = await fetch("/api/admin/addons/preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room,addon:id,source:sourceId})});
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      setPreview({...d,addon:id});
+    } catch(e) { setStatus(e instanceof Error ? e.message : "Could not check provider response."); }
+    finally {setBusy(false);}
+  }
   async function remove(id: string) {
     if (busy) return;
     setBusy(true); setStatus("");
@@ -54,7 +73,7 @@ export function AddonManager({ room }: { room: string }) {
       const r = await fetch(`${endpoint}&id=${encodeURIComponent(id)}`, { method: "DELETE" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
-      setStatus("Add-on removed."); setVersion(v => v + 1);
+      setStatus("Add-on removed."); setPreview(null); setVersion(v => v + 1);
     } catch (e) { setStatus(e instanceof Error ? e.message : "Could not remove the add-on."); }
     finally { setBusy(false); }
   }
@@ -70,11 +89,28 @@ export function AddonManager({ room }: { room: string }) {
       <Button busy={busy} disabled={!link.trim() || !rights}>Add approved add-on</Button>
     </form>
     <p role="status" aria-live="polite" className="mt-3 text-sm text-ash">{status}</p>
+    {result?.addons.some(a=>a.active) && <label className="mt-4 block text-sm text-ash">Authorized source to test
+      <select className="field mt-1" value={sourceId} disabled={busy} onChange={e=>{setSourceId(e.target.value);setPreview(null);}}>
+        <option value="">Choose an existing source</option>
+        {candidates.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
+      </select>
+    </label>}
     <div className="mt-3 space-y-2">
       {result?.addons.map(a => <div key={a.id} className="flex items-center justify-between gap-3 border-t border-blush/12 py-3">
         <div><p>{a.name}</p><p className="text-xs text-ash">{a.active ? "Saved · media approval required" : "No longer server-approved"}</p></div>
-        <Button type="button" tone="quiet" disabled={busy} onClick={() => void remove(a.id)}>Remove</Button>
+        <div className="flex flex-wrap gap-2">
+          {a.active && <Button type="button" tone="quiet" disabled={busy || !sourceId} onClick={()=>void checkSource(a.id)}>Test response</Button>}
+          <Button type="button" tone="quiet" disabled={busy} onClick={() => void remove(a.id)}>Remove</Button>
+        </div>
       </div>)}
     </div>
+    {preview && <div className="mt-3 rounded-xl border border-blush/12 p-4 text-sm">
+      <p role="status">{preview.matches.length ? `${preview.matches.length} authorized match(es)` : "No matching authorized streams returned."}</p>
+      {preview.matches.map((m,i)=><div key={i} className="mt-2 text-ash"><p>{m.kind==="torrent"?"Reviewed torrent":m.format?.toUpperCase() || "Direct video"}{m.metadata.name ? " · "+m.metadata.name : ""}</p>
+        {m.metadata.description && <p className="break-words">{m.metadata.description}</p>}{m.metadata.filename && <p className="break-all">{m.metadata.filename}</p>}
+      </div>)}
+      {preview.matches.length>0 && <Link className="mt-3 inline-block text-blush underline" href={`${base}/film/${preview.sourceId}`}>Open existing authorized source</Link>}
+    </div>}
   </div>;
 }
+

@@ -42,3 +42,30 @@ describe("approved add-on client", () => {
     await expect(lookupApprovedMovie(config, film, html)).rejects.toThrow(/did not return JSON/);
   });
 });
+
+
+it("requests a series-only manifest using the series IMDb identifier and exact episode",async()=>{
+  const {lookupApprovedStreams}=await import("@/lib/approved-addon-client");
+  const request=vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(json({id:config.expectedAddonId,types:["series"],resources:["stream"],idPrefixes:["tt"]}))
+    .mockResolvedValueOnce(json({streams:[{url,behaviorHints:{filename:"episode.mp4"}}]}));
+  const result=await lookupApprovedStreams(config,{type:"series",imdbId:"tt1234567",season:0,episode:2},{approvedUrls:new Set([url])},request);
+  expect(result[0]).toMatchObject({kind:"direct",format:"mp4",metadata:{filename:"episode.mp4"}});
+  expect(String(request.mock.calls[1][0])).toBe("https://addon.example.test/catalog/stream/series/tt1234567:0:2.json");
+});
+
+it("does not request a stream when the verified manifest excludes the identifier",async()=>{
+  const {lookupApprovedStreams}=await import("@/lib/approved-addon-client");
+  const request=vi.fn<typeof fetch>().mockResolvedValueOnce(json({id:config.expectedAddonId,types:["movie"],resources:["stream"],idPrefixes:["tt999"]}));
+  expect(await lookupApprovedStreams(config,{type:"movie",imdbId:"tt1234567"},{approvedUrls:new Set([url])},request)).toEqual([]);
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("resolves a torrent response to a reviewed catalogue ID, not a raw hash",async()=>{
+  const {lookupApprovedStreams}=await import("@/lib/approved-addon-client");
+  const hash="c".repeat(40);
+  const request=vi.fn<typeof fetch>().mockResolvedValueOnce(json(manifest)).mockResolvedValueOnce(json({streams:[{infoHash:hash},{infoHash:"d".repeat(40)}]}));
+  const result=await lookupApprovedStreams(config,{type:"movie",imdbId:"tt1234567"},{approvedUrls:new Set(),approvedTorrents:new Map([[hash,{catalogueId:"reviewed"}]])},request);
+  expect(result).toHaveLength(1);expect(result[0]).toMatchObject({kind:"torrent",catalogueId:"reviewed"});
+  expect(JSON.stringify(result)).not.toContain(hash);
+});

@@ -1,6 +1,5 @@
 import "server-only";
-import { imdbIdentifier } from "./media-identifiers";
-import { readApprovedMovieStreams, supportsMovieStreams } from "./stremio-protocol";
+import { addonVideoId, readApprovedStreams, supportsAddonStreams, type AddonIdentity, type AddonStream, type ApprovedAddonStreams } from "./stremio-protocol";
 import type { MediaSource } from "./media-registry";
 
 /** Server-owned configuration only. Never construct this from a browser request. */
@@ -25,7 +24,8 @@ async function readJson(url: URL, request: typeof fetch): Promise<unknown> {
     redirect: "error", credentials: "omit", cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok || !res.body || !res.headers.get("Content-Type")?.toLowerCase().includes("application/json")) {
+  if (!res.ok || !res.body || res.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    await res.body?.cancel().catch(() => {});
     throw new Error("The approved add-on did not return JSON.");
   }
   const reader = res.body.getReader();
@@ -48,33 +48,40 @@ async function readJson(url: URL, request: typeof fetch): Promise<unknown> {
   }
 }
 
-/** Explicit opt-in client for a trusted direct-video add-on.
- * This cannot discover or import new unapproved sources or handle torrent responses.
- */
-export async function lookupApprovedMovie(
-  config: ApprovedAddonConfig,
-  film: ApprovedMovie,
+/** Resolve only identities and sources authorized by server-side callers. */
+export async function lookupApprovedStreams(
+  config: ApprovedAddonConfig, identity: AddonIdentity, approval: ApprovedAddonStreams,
   request: typeof fetch = fetch,
-): Promise<MediaSource[]> {
-  const imdb = imdbIdentifier(film.imdbId);
-  if (!imdb || !film.approvedUrls.size) return [];
-  const manifestUrl = await verifyApprovedAddon(config, request);
-  const response = await readJson(new URL(`stream/movie/${imdb}.json`, manifestUrl), request);
-  return readApprovedMovieStreams(response, film.approvedUrls, film);
+): Promise<AddonStream[]> {
+  const id = addonVideoId(identity);
+  if (!id || (!approval.approvedUrls.size && !approval.approvedTorrents?.size)) return [];
+  const { url, manifest } = await readVerifiedManifest(config, request);
+  if (!supportsAddonStreams(manifest,identity.type,id)) return [];
+  const response = await readJson(new URL(`stream/${identity.type}/${id}.json`,url),request);
+  return readApprovedStreams(response,approval);
+}
+
+export async function lookupApprovedMovie(config: ApprovedAddonConfig, film: ApprovedMovie, request: typeof fetch = fetch): Promise<MediaSource[]> {
+  const streams = await lookupApprovedStreams(config,{type:"movie",imdbId:film.imdbId},{approvedUrls:film.approvedUrls},request);
+  return streams.flatMap((source,i)=>source.kind==="direct"?
+    [{id:`${film.id}:addon:${i}`,title:film.title,url:source.url,type:source.format}]:[]);
 }
 
 /** Validate only the preconfigured manifest, never a viewer-provided URL. */
-export async function verifyApprovedAddon(config: ApprovedAddonConfig, request: typeof fetch = fetch): Promise<URL> {
-  const manifestUrl = new URL(config.manifestUrl);
-  if (manifestUrl.protocol !== "https:" || manifestUrl.origin !== config.trustedOrigin ||
-      manifestUrl.username || manifestUrl.password || manifestUrl.search || manifestUrl.hash ||
-      !manifestUrl.pathname.endsWith("/manifest.json") || !config.expectedAddonId.trim()) {
+async function readVerifiedManifest(config: ApprovedAddonConfig, request: typeof fetch) {
+  const url = new URL(config.manifestUrl);
+  if (url.protocol !== "https:" || url.origin !== config.trustedOrigin ||
+      url.username || url.password || url.search || url.hash ||
+      !url.pathname.endsWith("/manifest.json") || !config.expectedAddonId.trim()) {
     throw new Error("Invalid approved add-on configuration.");
   }
-  const manifest = await readJson(manifestUrl, request);
-  if (!supportsMovieStreams(manifest) ||
+  const manifest = await readJson(url, request);
+  if ((!supportsAddonStreams(manifest,"movie") && !supportsAddonStreams(manifest,"series")) ||
       (manifest as { id: string }).id !== config.expectedAddonId) {
     throw new Error("The approved add-on manifest did not match.");
   }
-  return manifestUrl;
+  return {url,manifest};
+}
+export async function verifyApprovedAddon(config: ApprovedAddonConfig, request: typeof fetch = fetch): Promise<URL> {
+  return (await readVerifiedManifest(config,request)).url;
 }

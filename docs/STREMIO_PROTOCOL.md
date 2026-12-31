@@ -1,17 +1,24 @@
-# Stremio add-on protocol foundation
+# Approved external add-on integration
 
-Afterhours includes an offline parser for the movie-stream subset of the [Stremio add-on protocol](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/protocol.md) in `src/lib/stremio-protocol.ts`.
+The server supports the stream-resource subset of the [Stremio manifest protocol](https://stremio.github.io/stremio-addon-sdk/api/responses/manifest.html) and [stream objects](https://stremio.github.io/stremio-addon-sdk/api/responses/stream.html). This is a compatibility adapter for media that is already authorized to stream, not a replacement for the approved catalogue or source registry.
 
-It recognizes movie stream resources in manifests and converts direct HTTPS MP4/HLS responses to the existing `MediaSource` type **only when the exact address is already approved for the requested film**. Torrent hashes, magnet links, external-player links, credentials and proxy hints are not supported. An approved URL is still not proof of rights; the operator must verify permission and the current source.
+## Setup and testing
 
-The parser itself is deliberately offline. The separate server-only `src/lib/approved-addon-client.ts` foundation can query an operator-approved direct-video add-on for a previously reviewed movie. It requires an explicitly trusted HTTPS origin, expected add-on ID and a nonempty set of exact previously approved media URLs. Requests do not follow redirects, have an eight-second timeout and limit JSON to 256 KiB. The caller must supply this configuration from trusted server-side records, never browser inputs. The add-on host and its DNS must be operator reviewed; the client is not a general-purpose network sandbox. No provider is registered or configured by default, and no new source records, torrent imports or playback changes occur. A live provider requires a reviewed service, explicit operator configuration and integration testing.
+1. The operator sets `APPROVED_STREMIO_ADDONS` to a JSON array of records with `id`, `name`, `manifestUrl`, `expectedAddonId`, and `trustedOrigin`. Example (placeholder host):
+   ```json
+   [{"id":"owned-library","name":"Owned library","manifestUrl":"https://addon.example.test/manifest.json","expectedAddonId":"example.owned","trustedOrigin":"https://addon.example.test"}]
+   ```
+2. A room administrator checks and registers that approved manifest in settings, confirming permission.
+3. Add an authorized direct MP4/HLS or reviewed torrent source to the room. For direct sources the existing catalogue link must identify the exact movie or episode. The reviewed torrent catalogue includes fixed IMDb IDs for Big Buck Bunny, Sintel and Tears of Steel (the same editions already pinned by the worker).
+4. In **Approved add-ons**, select the existing source and choose **Test response** beside a registered provider. The server verifies the manifest, requests the exact video identity, and displays matching authorized responses. The link opens the existing authorized source; preview never creates sources, starts a worker, or reveals a provider URL.
 
-Run the unit tests with `npm test -- tests/unit/stremio-protocol.test.ts tests/unit/approved-addon-client.test.ts`. The add-on client tests use synthetic responses and never contact an external service.
+## Compatibility and boundaries
 
-## Administrator link management
+- String stream resources inherit manifest type and identifier-prefix filters. Object resources can override these. Movie and series stream resources are supported; for series the address is derived from the series IMDb ID and selected season/episode coordinates, not an episode's standalone IMDb ID.
+- Direct responses must be exact approved HTTPS MP4/HLS addresses. Mixed or ambiguous source selectors, embedded credentials, other formats and external web pages are rejected. Restricted-country hints and proxy headers are not supported, and direct video marked not web ready is not offered.
+- Torrent responses are matched by a normalized 40-character v1 info hash to an already reviewed catalogue edition **for that source**. Provider trackers/DHT endpoints, magnets and file indices are not passed to the worker. Explicit file indices must match a separately reviewed pin; currently the catalogue does not pin any explicit indices, so omitted indices are accepted only with the worker's unambiguous reviewed-file selection. Unknown torrents never become playable.
+- Optional name, description (including the legacy title field), filename, byte-size, video hash and binge-group hints are bounded informational metadata. They are not used as file paths, authorization, or remote requests. External subtitle URLs and unknown fields are ignored; the player retains its existing authorized subtitle workflow.
+- Requests are made only to the server-approved HTTPS manifest origin, with redirects disabled, no credentials, a response-size cap and timeout. The preview route checks admin status, registration in the specified room and source rights/scope via the existing database policies.
+- Tests use synthetic response fixtures, not live third-party provider responses. Provider-specific authentication, arbitrary external URLs, arbitrary torrent ingestion, external subtitle fetching, and third-party proxy/header handling are not enabled.
 
-Settings → External integrations → Approved add-ons accepts an exact manifest link from a server-side `APPROVED_STREMIO_ADDONS` allowlist. Set this only after the service operator has verified rights and reviewed the server's host and DNS. Each JSON entry contains `id`, `name`, `manifestUrl`, `expectedAddonId` and `trustedOrigin`; no arbitrary pasted URL is fetched. HTTPS and equivalent stremio links are accepted only when they resolve to the same allowlisted manifest. Credentials, query strings and fragments are rejected.
-
-Apply `20261230000002_room_addons.sql` through the established migration workflow before using the settings page. Room selections store only IDs, and row-level security restricts them to administrators who are room members. An ID removed from configuration becomes inactive. Saving an approved add-on does not grant rights to new media or enable automatic playback, torrent downloads, or imports. The existing media catalogue and playback authorization remain required.
-
-The **Check manifest link** button accepts just the link for diagnostics. It validates the URL, server allowlist, and expected manifest identity without writing a room selection. Saving still requires permission confirmation and repeats the server checks. Arbitrary, unapproved manifest URLs are never contacted.
+No new database migration is required. Live testing still requires an operator-approved, registered provider returning a matching source; torrent playback requires the private reviewed streaming backend to be deployed.
