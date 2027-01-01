@@ -98,7 +98,7 @@ it("requires successful room authorization before GET and HEAD can reach the wor
   requireSource.mockResolvedValue({ source });
   fetcher.mockResolvedValue(partial());
   expect((await GET(req("bytes=2-4"), params)).status).toBe(206);
-  expect(requireSource).toHaveBeenCalledWith(source.id);
+  expect(requireSource).toHaveBeenCalledWith(source.id, true);
 });
 
 

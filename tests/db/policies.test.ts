@@ -100,6 +100,23 @@ describe("reviewed progressive sources", () => {
       expect((await owner.c.rpc("add_reviewed_stream", { ...args, p_catalog: "arbitrary" })).error).not.toBeNull();
       expect((await owner.c.rpc("add_reviewed_stream", { ...args, p_rights: false })).error).not.toBeNull();
       expect((await owner.c.from("media_sources").insert({ room_id: room, title: "Forged", kind: "mp4", provider: "reviewed_torrent", ref: "sintel", uploaded_by: owner.id, rights_confirmed: true })).error).not.toBeNull();
+      const grantId = "licensed-" + "a".repeat(64);
+      const fixture = {id:grantId,title:"Test edition",year:2026,license:"Owner permission",attribution:"Test only",active:false,tmdb_id:123,media_type:"tv",season_number:1,episode_number:2};
+      expect((await owner.c.from("licensed_stream_editions").insert(fixture)).error).not.toBeNull();
+      expect((await owner.c.rpc("add_reviewed_stream",{...args,p_catalog:grantId})).error).not.toBeNull();
+      expect((await service.from("licensed_stream_editions").insert(fixture)).error).toBeNull();
+      try {
+        expect((await owner.c.from("licensed_stream_editions").select("id").eq("id",grantId)).data).toEqual([]);
+        expect((await owner.c.rpc("add_reviewed_stream",{...args,p_catalog:grantId})).error).not.toBeNull();
+        expect((await service.from("licensed_stream_editions").update({active:true}).eq("id",grantId)).error).toBeNull();
+        const licensed = await owner.c.rpc("add_reviewed_stream",{...args,p_catalog:grantId});
+        expect(licensed.error).toBeNull();
+        expect((await friend.c.from("media_sources").select("tmdb_id,media_type,season_number,episode_number").eq("id",licensed.data).single()).data).toEqual({tmdb_id:123,media_type:"tv",season_number:1,episode_number:2});
+        expect((await friend.c.rpc("add_reviewed_stream",{...args,p_catalog:grantId})).error).not.toBeNull();
+        await service.from("media_sources").delete().eq("id",licensed.data);
+      } finally {
+        await service.from("licensed_stream_editions").delete().eq("id",grantId);
+      }
       const added = await owner.c.rpc("add_reviewed_stream", args);
       expect(added.error).toBeNull();
       id = added.data;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createSessionPool, createStreamingServer, StreamProblem } from "./stream-core.mjs";
-import { CATALOG, resolveCatalog } from "./catalog.mjs";
+import { streamEdition, streamEditionMagnet } from "./stream-editions.mjs";
 import { openReviewedStream } from "./stream-torrent.mjs";
 import { parseArgs } from "node:util";
 
@@ -11,12 +11,12 @@ if (["SUPABASE_SECRET_KEY","SUPABASE_SERVICE_ROLE_KEY","S3_ACCESS_KEY_ID","S3_SE
 if (!secret || secret.length < 32 || !/^[!-~]+$/.test(secret)) throw new Error("Set AFTERHOURS_STREAM_SECRET to a random secret of at least 32 characters");
 const port = Number(process.env.AFTERHOURS_STREAM_PORT || 8788);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Invalid streaming port");
-const catalogue = new Set(CATALOG.map(film => film.id));
+const catalogue = { has: id => !!streamEdition(id) };
 const pool = createSessionPool({
   open: (id, signal) => {
-    if (!catalogue.has(id)) throw new StreamProblem(404,"Unknown reviewed film");
-    const item = CATALOG.find(film => film.id === id);
-    return openReviewedStream(resolveCatalog({catalog:id}).magnet,signal,{reviewedFile:item.file,seekable:process.env.AFTERHOURS_SEEKABLE_HLS === "1",transcode:process.env.AFTERHOURS_LIVE_TRANSCODE === "1"});
+    const item = streamEdition(id);
+    if (!item) throw new StreamProblem(404,"Unknown licensed edition");
+    return openReviewedStream(streamEditionMagnet(item),signal,{reviewedFile:item.file,seekable:process.env.AFTERHOURS_SEEKABLE_HLS === "1",transcode:process.env.AFTERHOURS_LIVE_TRANSCODE === "1"});
   }
 });
 const server = createStreamingServer({pool,catalogue,secret});

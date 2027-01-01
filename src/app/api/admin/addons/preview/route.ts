@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fail, handler, requireUser } from "@/lib/api";
+import { fail, handler, requirePublishedEdition, requireUser } from "@/lib/api";
 import { addonAuthorization } from "@/lib/addon-authorization-policy";
 import { lookupApprovedStreams } from "@/lib/approved-addon-client";
 import { prepareAddonPlayback } from "@/lib/addon-playback";
@@ -33,6 +33,7 @@ export const POST = handler(async (req: Request) => {
   const {data:row,error}=await db.from("media_sources").select("*").eq("id",source).maybeSingle();
   if (error) return fail(503,"Could not look up source.");
   if (!row || (row.room_id!==null && row.room_id!==room) || row.rights_confirmed!==true || row.status!=="ready") return fail(404,"Source not available in this room.");
+  if (row.provider === "reviewed_torrent" && row.ref.startsWith("licensed-")) await requirePublishedEdition(db, row as SourceRow);
   try {
     const approved=await addonAuthorization.source(row as SourceRow);
     if (!approved) return fail(400,"Choose an authorized direct-video movie/episode or reviewed torrent source with a catalogue identity.");

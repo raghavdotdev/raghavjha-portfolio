@@ -1,5 +1,5 @@
 import "server-only";
-import { CATALOG } from "../../media/torrent/catalog.mjs";
+import { streamEdition, streamEditionIdentity } from "../../media/torrent/stream-editions.mjs";
 import { isReviewedStream } from "./reviewed-stream";
 import type { SourceRow } from "./providers";
 import type { AddonIdentity, ApprovedAddonStreams } from "./stremio-protocol";
@@ -11,9 +11,9 @@ import * as tmdb from "./tmdb";
 export async function addonSourceApproval(source: SourceRow): Promise<{identity:AddonIdentity;approval:ApprovedAddonStreams}|null> {
   if (source.status !== "ready" || source.rights_confirmed !== true) return null;
   if (isReviewedStream(source)) {
-    const item = CATALOG.find(item=>item.id===source.ref);
+    const item = streamEdition(source.ref);
     if (!item) return null;
-    return {identity:{type:"movie",imdbId:item.imdbId},approval:{approvedUrls:new Set(),approvedTorrents:new Map([[item.infoHash,{catalogueId:item.id,...(item.file?.index !== undefined ? {fileIndex:item.file.index} : {verifyDeclaredIndex:true})}]])}};
+    return {identity:streamEditionIdentity(item) as AddonIdentity,approval:{approvedUrls:new Set(),approvedTorrents:new Map([[item.infoHash,{catalogueId:item.id,...(item.file?.index !== undefined ? {fileIndex:item.file.index} : {verifyDeclaredIndex:true})}]])}};
   }
   if (!["direct","managed"].includes(source.provider) || !source.tmdb_id || !Number.isInteger(source.tmdb_id) ||
       source.tmdb_id < 1 || source.tmdb_id > 2147483647 || !source.media_type || !["mp4","hls"].includes(source.kind)) return null;

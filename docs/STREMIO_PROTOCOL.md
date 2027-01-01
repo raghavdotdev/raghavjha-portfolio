@@ -13,7 +13,7 @@ For optional additional providers:
    [{"id":"owned-library","name":"Owned library","manifestUrl":"https://addon.example.test/manifest.json","expectedAddonId":"example.owned","trustedOrigin":"https://addon.example.test"}]
    ```
 2. A room administrator checks and registers that approved manifest in settings, confirming permission.
-3. Add an authorized direct MP4/HLS or reviewed torrent source to the room. For direct sources the existing catalogue link must identify the exact movie or episode. The reviewed torrent catalogue includes fixed IMDb IDs for Big Buck Bunny, Sintel and Tears of Steel (the same editions already pinned by the worker).
+3. Add an authorized direct MP4/HLS or reviewed torrent source to the room. For direct sources the existing catalogue link must identify the exact movie or episode. The built-in reviewed torrent catalogue includes Big Buck Bunny, Sintel and Tears of Steel; additional independently licensed editions can be registered at runtime as described in [the worker guide](TORRENT_STREAMING.md#runtime-licensed-editions).
 4. In **Approved add-ons**, select the existing source and choose **Test response** beside the built-in or a registered provider. The server verifies the manifest, requests the exact video identity, and displays matching authorized candidates. Preview does not create sources, start a worker, or expose a provider URL. Choose **Prepare and play together** to recheck room/source authorization and the provider match, then either warm the private reviewed torrent session or perform a direct-video browser compatibility check before loading the existing synchronized source. This action may connect the reviewed torrent worker to peers.
 
 ## Compatibility and boundaries

@@ -2,12 +2,12 @@ import "server-only";
 import { reviewedStreamConfig } from "./env";
 import { PlaybackIssue } from "./playback-issue";
 import type { SourceRow } from "./providers";
+import { streamEdition } from "../../media/torrent/stream-editions.mjs";
 
-const reviewed = new Set(["big-buck-bunny", "sintel", "tears-of-steel"]);
 export function isReviewedStream(s: SourceRow) {
   return s.provider === "reviewed_torrent" && s.kind === "mp4" && !!s.room_id &&
     s.rights_confirmed === true && s.status === "ready" &&
-    s.provider_config === null && reviewed.has(s.ref);
+    s.provider_config === null && !!streamEdition(s.ref);
 }
 
 const headers = () => new Headers({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });

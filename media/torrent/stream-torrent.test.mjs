@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import WebTorrent from "webtorrent";
 import { openReviewedStream } from "./stream-torrent.mjs";
 import { createSessionPool, createStreamingServer } from "./stream-core.mjs";
+import { licensedStreamEditions, streamEditionMagnet } from "./stream-editions.mjs";
 
 test("streams a generated MP4 through the real engine and private range server using only a loopback peer",{timeout:40_000},async t=>{
   const dir=await mkdtemp(path.join(tmpdir(),"afterhours-progressive-test-"));
@@ -28,17 +29,29 @@ test("streams a generated MP4 through the real engine and private range server u
     seeder.seed(filename,{announce:[],private:true},resolve);
   });
   const secret="private-loopback-test".repeat(2);
-  pool=createSessionPool({open:(_id,signal)=>openReviewedStream(torrent.torrentFile,signal,{localPeer:"127.0.0.1:"+seeder.torrentPort})});
-  server=createStreamingServer({pool,catalogue:new Set(["generated-test"]),secret});
+  const grantPath=path.join(dir,"grants.json");
+  await writeFile(grantPath,JSON.stringify([{title:"Generated fixture",year:2026,license:"Owner permission",attribution:"Generated test",rightsConfirmed:true,
+    infoHash:torrent.infoHash,identity:{type:"movie",imdbId:"tt1234567"},file:{path:torrent.files[0].path,length:bytes.length,index:0}}]));
+  const [grant]=licensedStreamEditions(grantPath);
+  assert.ok(grant);
+  const lookup=id=>licensedStreamEditions(grantPath).find(item=>item.id===id);
+  pool=createSessionPool({open:(id,signal)=>{
+    const item=lookup(id);
+    assert.ok(item);
+    return openReviewedStream(streamEditionMagnet(item),signal,{localPeer:"127.0.0.1:"+seeder.torrentPort,reviewedFile:item.file});
+  }});
+  server=createStreamingServer({pool,catalogue:{has:id=>!!lookup(id)},secret});
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
-  const url="http://127.0.0.1:"+server.address().port+"/video/generated-test";
+  const url="http://127.0.0.1:"+server.address().port+"/video/"+grant.id;
   for (const offset of [0,bytes.length-2048,1024]) {
     const r=await fetch(url,{headers:{Authorization:"Bearer "+secret,Range:`bytes=${offset}-${offset+1023}`}});
     assert.equal(r.status,206);
     assert.equal(r.headers.get("content-range"),`bytes ${offset}-${offset+1023}/${bytes.length}`);
     assert.deepEqual(Buffer.from(await r.arrayBuffer()),bytes.subarray(offset,offset+1024));
   }
+  await writeFile(grantPath,"[]");
+  assert.equal((await fetch(url,{headers:{Authorization:"Bearer "+secret}})).status,404);
 });
 
 test("selects the live HLS conversion path for a reviewed test MKV from a loopback-only peer",{timeout:40_000},async t=>{

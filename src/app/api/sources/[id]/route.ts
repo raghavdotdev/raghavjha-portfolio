@@ -7,7 +7,7 @@ import { removePrefix } from "@/lib/storage";
 type Ctx = { params: Promise<{ id: string }> };
 
 export const GET = handler(async (_: Request, { params }: Ctx) => {
-  const { source } = await requireSource((await params).id);
+  const { source } = await requireSource((await params).id, true);
   try { return Response.json(await resolve(source), { headers: { "Cache-Control": "private, no-store" } }); }
   catch (e) { return e instanceof PlaybackIssue ? Response.json({error:e.message,code:e.code},{status:e.status,headers:{"Cache-Control":"no-store"}}) : fail(409, (e as Error).message); }
 });

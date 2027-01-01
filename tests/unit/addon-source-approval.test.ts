@@ -18,3 +18,25 @@ it("binds reviewed torrent rows to the worker's fixed catalogue",async()=>{
   expect(Array.from(r!.approval.approvedTorrents!.values())).toEqual([{catalogueId:"sintel",verifyDeclaredIndex:true}]);
   expect(await addonSourceApproval({...row,provider:"reviewed_torrent",ref:"not-reviewed"})).toBeNull();
 });
+
+it("grants only a registered exact episode and file index from the operator's runtime registry",async()=>{
+  const {mkdtemp,writeFile,rm}=await import("node:fs/promises");
+  const {tmpdir}=await import("node:os");
+  const {join}=await import("node:path");
+  const {licensedStreamEditions}=await import("../../media/torrent/stream-editions.mjs");
+  const dir=await mkdtemp(join(tmpdir(),"afterhours-licensed-test-"));
+  const file=join(dir,"grants.json");
+  const grant={title:"Synthetic episode",year:2026,license:"Owner permission",attribution:"Fixture",rightsConfirmed:true,infoHash:"b".repeat(40),
+    identity:{type:"series",imdbId:"tt1234567",season:1,episode:2},file:{path:"episode.mp4",length:123,index:3}};
+  try{
+    vi.stubEnv("AFTERHOURS_LICENSED_EDITIONS_FILE",file);
+    await writeFile(file,JSON.stringify([grant]));
+    const [edition]=licensedStreamEditions(file);
+    const reviewed={...row,provider:"reviewed_torrent" as const,ref:edition.id};
+    const approval=await addonSourceApproval(reviewed);
+    expect(approval?.identity).toEqual(grant.identity);
+    expect(approval?.approval.approvedTorrents?.get(grant.infoHash)).toEqual({catalogueId:edition.id,fileIndex:3});
+    await writeFile(file,"[]");
+    expect(await addonSourceApproval(reviewed)).toBeNull();
+  }finally{vi.unstubAllEnvs();await rm(dir,{recursive:true,force:true});}
+});

@@ -11,6 +11,7 @@ const films = [
   { id: "sintel", title: "Sintel", year: 2010, license: "https://durian.blender.org/sharing/" },
   { id: "tears-of-steel", title: "Tears of Steel", year: 2012, license: "https://mango.blender.org/about/" },
 ] as const;
+type LicensedFilm = { id: string; title: string; year: number; license: string; attribution: string };
 type Job = { id: string; catalog_id: string; status: string; created_at: string; sourceStatus?: string };
 function status(job: Job) {
   if (job.sourceStatus === "ready") return "Ready to watch";
@@ -27,6 +28,8 @@ export function TorrentRequests() {
   const { progressive } = useFeatures();
   const base = useBase();
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [licensed, setLicensed] = useState<LicensedFilm[]>([]);
+  const [licensedError, setLicensedError] = useState("");
   const [rights, setRights] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -53,6 +56,20 @@ export function TorrentRequests() {
     void refresh();
     return () => { active = false; clearTimeout(timeout); };
   }, [room.id, version]);
+
+  useEffect(() => {
+    if (!progressive) return;
+    let active = true;
+    const load = async () => {
+      const { data, error } = await supabase().from("licensed_stream_editions")
+        .select("id,title,year,license,attribution").eq("active", true).order("title").limit(200);
+      if (!active) return;
+      if (error) { setLicensedError("Licensed editions could not be loaded. Existing open films are still available."); setLicensed([]); }
+      else { setLicensed(data ?? []); setLicensedError(""); }
+    };
+    void load().catch(() => { if (active) setLicensedError("Licensed editions could not be loaded."); });
+    return () => { active = false; };
+  }, [progressive, room.id, version]);
 
   async function request(catalog: string) {
     if (!rights || busy) return;
@@ -81,6 +98,16 @@ export function TorrentRequests() {
     <label className="flex gap-3"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-1 size-5 accent-rose" /><span>I have permission to stream, share and upload this film to peers.</span></label>
     {loadError && <p role="alert" className="text-rose">{loadError}</p>}
     {error && <p role="alert" className="text-rose">{error}</p>}
+    {licensedError && <p role="status" className="text-sm text-ash">{licensedError}</p>}
+    {progressive && licensed.map(film => {
+      const live = sources.find(s => s.provider === "reviewed_torrent" && s.room_id === room.id && s.ref === film.id);
+      return <div key={film.id} className="border-t border-blush/12 py-3 space-y-2">
+        <p className="font-medium">{film.title} ({film.year})</p>
+        <p className="text-sm text-ash">{film.license} · {film.attribution}</p>
+        {live ? <Link className="text-blush underline" href={`${base}/film/${live.id}`}>Watch progressively</Link> :
+          <Button type="button" tone="quiet" busy={busy === "stream:" + film.id} disabled={!rights || !!busy} onClick={() => addProgressive(film.id)}>Add progressive source</Button>}
+      </div>;
+    })}
     {films.map((film) => {
       const job = jobs.find((j) => j.catalog_id === film.id);
       const live = sources.find(s => s.provider === "reviewed_torrent" && s.room_id === room.id && s.ref === film.id);
