@@ -1,9 +1,9 @@
 import { afterEach,beforeEach,expect,it,vi } from "vitest";
-const mocks=vi.hoisted(()=>({admin:vi.fn(),registered:vi.fn(),source:vi.fn(),approval:vi.fn(),lookup:vi.fn(),prepare:vi.fn()}));
+const mocks=vi.hoisted(()=>({admin:vi.fn(),registered:vi.fn(),room:vi.fn(),source:vi.fn(),approval:vi.fn(),lookup:vi.fn(),prepare:vi.fn()}));
 vi.mock("server-only",()=>({}));
 vi.mock("@/lib/api",()=>({
   fail:(status:number,error:string)=>Response.json({error},{status}),handler:(fn:unknown)=>fn,
-  requireUser:async()=>({db:{rpc:mocks.admin,from:(table:string)=>({select:()=>({eq:()=>table==="room_addons"?{eq:()=>({maybeSingle:mocks.registered})}:{maybeSingle:mocks.source}})})}}),
+  requireUser:async()=>({db:{rpc:mocks.admin,from:(table:string)=>({select:()=>({eq:()=>table==="room_addons"?{eq:()=>({maybeSingle:mocks.registered})}:{maybeSingle:table==="rooms"?mocks.room:mocks.source}})})}}),
 }));
 vi.mock("@/lib/addon-source-approval",()=>({addonSourceApproval:mocks.approval}));
 vi.mock("@/lib/approved-addon-client",()=>({lookupApprovedStreams:mocks.lookup}));
@@ -15,6 +15,7 @@ const req=(action="preview")=>new Request("https://example.test/api/admin/addons
 beforeEach(()=>{
   vi.clearAllMocks();vi.stubEnv("APPROVED_STREMIO_ADDONS",JSON.stringify([entry]));
   mocks.admin.mockResolvedValue({data:true});
+  mocks.room.mockResolvedValue({data:{id:room}});
   mocks.registered.mockResolvedValue({data:{addon_id:entry.id}});
   mocks.source.mockResolvedValue({data:{id:source,room_id:room,status:"ready",rights_confirmed:true}});
   mocks.approval.mockResolvedValue({identity:{type:"movie",imdbId:"tt1234567"},approval:{approvedUrls:new Set(["https://owned.test/a.mp4"])}});
@@ -39,4 +40,15 @@ it("explicit preparation rechecks the add-on and matches, without exposing a pro
   mocks.lookup.mockRejectedValueOnce(new Error("provider secret"));
   const failed=await POST(req("prepare"));expect(failed.status).toBe(502);expect(await failed.json()).toMatchObject({code:"provider_unavailable"});
   expect(mocks.prepare).toHaveBeenCalledTimes(1);
+});
+
+it("previews the fixed add-on without environment configuration or registration, while enforcing room access", async () => {
+  vi.stubEnv("APPROVED_STREMIO_ADDONS","");
+  const request=()=>new Request("https://example.test/api/admin/addons/preview",{method:"POST",body:JSON.stringify({room,source,addon:"torrentio"})});
+  expect((await POST(request())).status).toBe(200);
+  expect(mocks.registered).not.toHaveBeenCalled();
+  expect(mocks.lookup).toHaveBeenCalledTimes(1);
+  mocks.room.mockResolvedValueOnce({data:null});
+  expect((await POST(request())).status).toBe(404);
+  expect(mocks.lookup).toHaveBeenCalledTimes(1);
 });

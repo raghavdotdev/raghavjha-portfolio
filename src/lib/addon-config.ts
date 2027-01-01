@@ -1,7 +1,21 @@
-/** Server-side allowlist parser; no network access. */
+/** Server-owned provider configuration; no network access. */
 export type AddonEntry = {
-  id: string; name: string; manifestUrl: string; expectedAddonId: string; trustedOrigin: string;
+  id: string; name: string; manifestUrl: string; expectedAddonId?: string; trustedOrigin: string; builtIn?: true;
 };
+// Fixed, server-owned manifest. Room users never supply its network destination.
+export const EMBEDDED_ADDON: Readonly<AddonEntry> = Object.freeze({
+  id: "torrentio",
+  name: "Torrentio",
+  manifestUrl: "https://torrentio.strem.fun/manifest.json",
+  trustedOrigin: "https://torrentio.strem.fun",
+  builtIn: true,
+});
+
+export function configuredAddons(raw: string | undefined): AddonEntry[] {
+  return [{...EMBEDDED_ADDON}, ...parseApprovedAddons(raw).filter(entry =>
+    entry.id !== EMBEDDED_ADDON.id && entry.manifestUrl !== EMBEDDED_ADDON.manifestUrl)];
+}
+
 const validId = (s: unknown): s is string => typeof s === "string" && /^[a-z0-9-]{1,60}$/.test(s);
 export function addonManifestLink(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.length > 2000) return null;

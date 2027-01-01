@@ -19,10 +19,17 @@ export const POST = handler(async (req: Request) => {
   const {room,addon,source,action}=parsed.data;
   const config=await addonAuthorization.providerForId(addon);
   if (!config) return fail(404,"Add-on not found.");
-  // Existing room_addons RLS requires administrator and room membership.
-  const {data:registered,error:registrationError}=await db.from("room_addons").select("addon_id").eq("room_id",room).eq("addon_id",addon).maybeSingle();
-  if (registrationError) return fail(503,"Could not check add-on registration.");
-  if (!registered) return fail(404,"Add-on not registered in this room.");
+  if (config.builtIn) {
+    // The fixed provider is available without a registration row. Room RLS still applies.
+    const {data:accessibleRoom,error:roomError}=await db.from("rooms").select("id").eq("id",room).maybeSingle();
+    if (roomError) return fail(503,"Could not check room access.");
+    if (!accessibleRoom) return fail(404,"Room not found.");
+  } else {
+    // Existing room_addons RLS requires administrator and room membership.
+    const {data:registered,error:registrationError}=await db.from("room_addons").select("addon_id").eq("room_id",room).eq("addon_id",addon).maybeSingle();
+    if (registrationError) return fail(503,"Could not check add-on registration.");
+    if (!registered) return fail(404,"Add-on not registered in this room.");
+  }
   const {data:row,error}=await db.from("media_sources").select("*").eq("id",source).maybeSingle();
   if (error) return fail(503,"Could not look up source.");
   if (!row || (row.room_id!==null && row.room_id!==room) || row.rights_confirmed!==true || row.status!=="ready") return fail(404,"Source not available in this room.");

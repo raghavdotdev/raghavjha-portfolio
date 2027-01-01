@@ -8,7 +8,7 @@ import { useRoom } from "./room-provider";
 import { useBase } from "./shell";
 import { Button } from "./ui";
 
-type SavedAddon = { id: string; name: string; active: boolean };
+type SavedAddon = { id: string; name: string; active: boolean; builtIn?: boolean };
 type Result = { configured: number; addons: SavedAddon[] };
 export function AddonManager({ room }: { room: string }) {
   const { sources, command } = useRoom();
@@ -112,15 +112,15 @@ export function AddonManager({ room }: { room: string }) {
   }
 
   return <div className="mt-7 border-t border-blush/12 pt-6">
-    <h3 className="mb-2 text-xl">Approved add-ons</h3>
-    <p className="text-sm text-ash">Add an administrator-approved Stremio manifest to this room. Only services authorized by the server operator are accepted.</p>
+    <h3 className="mb-2 text-xl">Streaming add-ons</h3>
+    <p className="text-sm text-ash">The built-in provider is ready to test with your existing media sources. You can also add other operator-configured services.</p>
     {result?.configured === 0 && <p className="mt-3 text-sm text-ash">No providers have been approved on this server yet. You can submit a link to check its approval status.</p>}
-    <form className="mt-4 space-y-3" onSubmit={add}>
+    {result && result.configured > result.addons.filter(a=>a.builtIn).length && <form className="mt-4 space-y-3" onSubmit={add}>
       <label className="block"><span className="mb-1 block text-sm text-ash">Add-on manifest link</span><input type="text" inputMode="url" className="field" placeholder="HTTPS or Stremio manifest link" value={link} onChange={e => { setLink(e.target.value); setStatus(""); }} disabled={busy} maxLength={2000} required /></label>
       <Button type="button" tone="quiet" disabled={busy || !link.trim()} onClick={() => void checkLink()}>Check manifest link</Button>
       <label className="flex items-start gap-2 text-sm text-ash"><input type="checkbox" checked={rights} onChange={e => setRights(e.target.checked)} required className="mt-1" />I have permission to use this provider and its media.</label>
       <Button busy={busy} disabled={!link.trim() || !rights}>Add approved add-on</Button>
-    </form>
+    </form>}
     <p role="status" aria-live="polite" className="mt-3 text-sm text-ash">{status}</p>
     {result?.addons.some(a=>a.active) && <label className="mt-4 block text-sm text-ash">Authorized source to test
       <select className="field mt-1" value={sourceId} disabled={busy} onChange={e=>{setSourceId(e.target.value);setPreview(null);}}>
@@ -130,10 +130,10 @@ export function AddonManager({ room }: { room: string }) {
     </label>}
     <div className="mt-3 space-y-2">
       {result?.addons.map(a => <div key={a.id} className="flex items-center justify-between gap-3 border-t border-blush/12 py-3">
-        <div><p>{a.name}</p><p className="text-xs text-ash">{a.active ? "Saved · media approval required" : "No longer server-approved"}</p></div>
+        <div><p>{a.name}</p><p className="text-xs text-ash">{a.builtIn ? "Built-in · no registration needed" : a.active ? "Saved · media approval required" : "No longer server-approved"}</p></div>
         <div className="flex flex-wrap gap-2">
           {a.active && <Button type="button" tone="quiet" disabled={busy || !sourceId} onClick={()=>void checkSource(a.id)}>Test response</Button>}
-          <Button type="button" tone="quiet" disabled={busy} onClick={() => void remove(a.id)}>Remove</Button>
+          {!a.builtIn && <Button type="button" tone="quiet" disabled={busy} onClick={() => void remove(a.id)}>Remove</Button>}
         </div>
       </div>)}
     </div>

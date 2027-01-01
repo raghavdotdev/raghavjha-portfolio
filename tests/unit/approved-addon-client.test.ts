@@ -69,3 +69,15 @@ it("resolves a torrent response to a reviewed catalogue ID, not a raw hash",asyn
   expect(result).toHaveLength(1);expect(result[0]).toMatchObject({kind:"torrent",catalogueId:"reviewed"});
   expect(JSON.stringify(result)).not.toContain(hash);
 });
+
+it("checks embedded manifest capabilities without requiring an operator-supplied manifest ID", async () => {
+  const { EMBEDDED_ADDON } = await import("@/lib/addon-config");
+  const { verifyApprovedAddon } = await import("@/lib/approved-addon-client");
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(json(manifest));
+  expect(String(await verifyApprovedAddon(EMBEDDED_ADDON,request))).toBe(EMBEDDED_ADDON.manifestUrl);
+  const unsupported=vi.fn<typeof fetch>().mockResolvedValueOnce(json({...manifest,resources:["catalog"]}));
+  await expect(verifyApprovedAddon(EMBEDDED_ADDON,unsupported)).rejects.toThrow(/manifest/);
+  const spoofed=vi.fn<typeof fetch>();
+  await expect(verifyApprovedAddon({...EMBEDDED_ADDON,manifestUrl:config.manifestUrl,trustedOrigin:config.trustedOrigin},spoofed)).rejects.toThrow(/configuration/);
+  expect(spoofed).not.toHaveBeenCalled();
+});
