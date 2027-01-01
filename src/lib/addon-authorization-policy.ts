@@ -1,5 +1,5 @@
 import "server-only";
-import { findApprovedAddon, parseApprovedAddons, type AddonEntry } from "./addon-config";
+import { findApprovedAddon, configuredAddons, type AddonEntry } from "./addon-config";
 import { addonSourceApproval } from "./addon-source-approval";
 import type { SourceRow } from "./providers";
 import type { AddonIdentity, ApprovedAddonStreams } from "./stremio-protocol";
@@ -19,7 +19,7 @@ export interface AddonAuthorizationPolicy {
 /** Replace the implementation here when deploying a new operator policy.
  * Keep entries server-owned and source grants tied to independently verified media.
  * No provider or torrent returned by a remote service is trusted by default. */
-const providers = () => parseApprovedAddons(process.env.APPROVED_STREMIO_ADDONS);
+const providers = () => configuredAddons(process.env.APPROVED_STREMIO_ADDONS);
 export const addonAuthorization: AddonAuthorizationPolicy = {
   providers,
   providerForLink: link => findApprovedAddon(providers(), link),

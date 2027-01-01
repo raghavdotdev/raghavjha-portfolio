@@ -1,11 +1,13 @@
 import "server-only";
 import { addonVideoId, readApprovedStreams, supportsAddonStreams, type AddonIdentity, type AddonStream, type ApprovedAddonStreams } from "./stremio-protocol";
+import { EMBEDDED_ADDON } from "./addon-config";
 import type { MediaSource } from "./media-registry";
 
 /** Server-owned configuration only. Never construct this from a browser request. */
 export type ApprovedAddonConfig = {
   manifestUrl: string;
-  expectedAddonId: string;
+  expectedAddonId?: string;
+  builtIn?: true;
   /** Exact origin verified by the operator, not a host supplied by a viewer. */
   trustedOrigin: string;
 };
@@ -70,14 +72,15 @@ export async function lookupApprovedMovie(config: ApprovedAddonConfig, film: App
 /** Validate only the preconfigured manifest, never a viewer-provided URL. */
 async function readVerifiedManifest(config: ApprovedAddonConfig, request: typeof fetch) {
   const url = new URL(config.manifestUrl);
+  const embedded = config.builtIn === true && config.manifestUrl === EMBEDDED_ADDON.manifestUrl && config.trustedOrigin === EMBEDDED_ADDON.trustedOrigin;
   if (url.protocol !== "https:" || url.origin !== config.trustedOrigin ||
       url.username || url.password || url.search || url.hash ||
-      !url.pathname.endsWith("/manifest.json") || !config.expectedAddonId.trim()) {
+      !url.pathname.endsWith("/manifest.json") || (!embedded && !config.expectedAddonId?.trim())) {
     throw new Error("Invalid approved add-on configuration.");
   }
   const manifest = await readJson(url, request);
   if ((!supportsAddonStreams(manifest,"movie") && !supportsAddonStreams(manifest,"series")) ||
-      (manifest as { id: string }).id !== config.expectedAddonId) {
+      (!embedded && (manifest as { id: string }).id !== config.expectedAddonId)) {
     throw new Error("The approved add-on manifest did not match.");
   }
   return {url,manifest};

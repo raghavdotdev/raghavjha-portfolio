@@ -12,7 +12,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/addon-source-approval", () => ({ addonSourceApproval: vi.fn() }));
 vi.mock("@/lib/approved-addon-client", () => ({ verifyApprovedAddon: mocked.verify }));
 
-import { POST } from "@/app/api/admin/addons/route";
+import { GET, POST } from "@/app/api/admin/addons/route";
 const room = "00000000-0000-4000-8000-000000000001";
 const entry = { id: "example", name: "Owned media", manifestUrl: "https://addon.example.test/manifest.json", expectedAddonId: "owned.media", trustedOrigin: "https://addon.example.test" };
 const request = (body: object) => new Request("https://afterhours.example.test/api/admin/addons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room, ...body }) });
@@ -23,7 +23,7 @@ beforeEach(() => {
   mocked.upsert.mockResolvedValue({ error: null });
   mocked.requireUser.mockResolvedValue({ db: {
     rpc: async () => ({ data: true }),
-    from: (table: string) => table === "rooms" ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: room }, error: null }) }) }) } : { upsert: mocked.upsert },
+    from: (table: string) => table === "rooms" ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: room }, error: null }) }) }) } : { upsert: mocked.upsert, select: () => ({ eq: () => ({order: async()=>({data:[],error:null})}) }) },
   } });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -49,3 +49,12 @@ describe("add-on link check", () => {
   });
 });
 
+
+it("lists the embedded provider without an environment setting or saved registration", async () => {
+  vi.stubEnv("APPROVED_STREMIO_ADDONS","");
+  const res=await GET(new Request("https://afterhours.example.test/api/admin/addons?room="+room));
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({configured:1,addons:[{id:"torrentio",name:"Torrentio",active:true,builtIn:true}]});
+  expect(mocked.upsert).not.toHaveBeenCalled();
+  expect(mocked.verify).not.toHaveBeenCalled();
+});

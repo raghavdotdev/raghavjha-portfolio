@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addonManifestLink, findApprovedAddon, parseApprovedAddons } from "@/lib/addon-config";
+import { addonManifestLink, configuredAddons, EMBEDDED_ADDON, findApprovedAddon, parseApprovedAddons } from "@/lib/addon-config";
 
 const entry = { id: "example", name: "Owned videos", expectedAddonId: "owner.library", manifestUrl: "https://addon.example.test/private/manifest.json", trustedOrigin: "https://addon.example.test" };
 const config = parseApprovedAddons(JSON.stringify([entry]));
@@ -19,4 +19,11 @@ describe("approved add-on link management", () => {
     expect(parseApprovedAddons(JSON.stringify([entry, entry]))).toEqual([]);
     expect(parseApprovedAddons(JSON.stringify([{ ...entry, trustedOrigin: "https://other.example.test" }]))).toEqual([]);
   });
+});
+
+ it("includes the fixed manifest without environment setup and prevents overrides", () => {
+  expect(configuredAddons(undefined)).toEqual([EMBEDDED_ADDON]);
+  expect(configuredAddons("invalid JSON")).toEqual([EMBEDDED_ADDON]);
+  expect(configuredAddons(JSON.stringify([{...entry,id:EMBEDDED_ADDON.id}]))).toEqual([EMBEDDED_ADDON]);
+  expect(configuredAddons(JSON.stringify([entry]))).toEqual([EMBEDDED_ADDON,entry]);
 });
