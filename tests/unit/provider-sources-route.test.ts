@@ -105,3 +105,20 @@ it("queries the selected episode even when the room has no registered sources; c
   expect((await POST(req({sourceId:undefined,candidateIndex:0}),ctx)).status).toBe(400);
   expect(mocks.prepare).not.toHaveBeenCalled();
 });
+
+it("rechecks the specific selected provider option and never silently falls back",async()=>{
+  const other={...stream,url:"https://media.test/b.mp4"};
+  mocks.grant.mockResolvedValue({identity:{type:"series",imdbId:"tt1234567",season:1,episode:2},approval:{approvedUrls:new Set([stream.url,other.url])}});
+  mocks.discovery.mockResolvedValueOnce({matches:[[stream,other]],unverified:[]});
+  const discovered=await (await GET(new Request(endpoint+"?"+new URLSearchParams(fields)),ctx)).json();
+  expect(discovered.choices).toHaveLength(2);
+  const choiceId=discovered.choices[1].choiceId;
+  mocks.lookup.mockResolvedValueOnce([[other,stream]]);
+  expect((await POST(req({choiceId}),ctx)).status).toBe(200);
+  expect(mocks.prepare).toHaveBeenLastCalledWith(row,[other]);
+  mocks.lookup.mockResolvedValueOnce([[stream]]);
+  expect((await POST(req({choiceId}),ctx)).status).toBe(409);
+  mocks.lookup.mockResolvedValueOnce([[stream,other]]);
+  expect((await POST(req(),ctx)).status).toBe(409);
+  expect(mocks.prepare).toHaveBeenCalledTimes(1);
+});

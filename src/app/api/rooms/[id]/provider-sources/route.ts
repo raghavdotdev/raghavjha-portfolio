@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { fail, handler, isUuid, requireUser, requirePublishedEdition } from "@/lib/api";
 import { addonAuthorization } from "@/lib/addon-authorization-policy";
-import { activeRoomProviders, discoverTitleAddonChoices, eligibleForDiscovery, recheckAddonChoice, type DiscoveryTarget } from "@/lib/addon-discovery";
+import { activeRoomProviders, addonChoiceId, discoverTitleAddonChoices, eligibleForDiscovery, recheckAddonChoice, selectAddonMatch, type DiscoveryTarget } from "@/lib/addon-discovery";
 import { prepareAddonPlayback } from "@/lib/addon-playback";
 import { parseMediaIdentifier, parseEpisodeIdentifier, matchesIdentity, imdbIdentifier, type CatalogueIdentity } from "@/lib/media-identifiers";
 import { addonVideoId, type AddonIdentity } from "@/lib/stremio-protocol";
@@ -15,7 +15,7 @@ type DB = Awaited<ReturnType<typeof requireUser>>["db"];
 const noStore = { "Cache-Control": "private, no-store" };
 const mediaFields = z.object({type:z.enum(["movie","episode"]), tmdb:z.string(), season:z.string().optional(), episode:z.string().optional()});
 const selection = mediaFields.extend({
-  addon:z.string().regex(/^[a-z0-9-]{1,60}$/),
+  addon:z.string().regex(/^[a-z0-9-]{1,60}$/), choiceId:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   sourceId:z.uuid().optional(), editionId:z.string().regex(/^licensed-[0-9a-f]{64}$/).optional(), rights:z.literal(true).optional(),
 }).refine(v => Boolean(v.sourceId) !== Boolean(v.editionId));
 type MediaFields = z.infer<typeof mediaFields>;
@@ -137,7 +137,9 @@ export const POST = handler(async (req: Request, ctx: Ctx) => {
     const expected = await providerIdentity(media);
     if (!sameProviderIdentity(target,expected)) return fail(409,"The provider identity does not match this title.");
     let streams = await recheckAddonChoice(provider,target);
-    if (!streams.length) return fail(409,"The provider no longer returns this source. Refresh the results.");
+    let match=selectAddonMatch(provider,target,streams,v.choiceId);
+    if (!match) return fail(409,"The selected stream is unavailable or ambiguous. Refresh the results.");
+    const chosenId=addonChoiceId(provider,target,match);
     if (target.editionId) {
       const {data:id,error} = await c.db.rpc("add_reviewed_stream",{p_room:c.room,p_catalog:target.editionId,p_rights:true});
       if (error || !id) return fail(409,"Could not add this licensed edition to the room.");
@@ -147,8 +149,10 @@ export const POST = handler(async (req: Request, ctx: Ctx) => {
       if (!actual || !sameProviderIdentity(actual,expected)) return fail(409,"This edition is no longer available.");
       target = actual;
       streams = await recheckAddonChoice(provider,target);
+      match=selectAddonMatch(provider,target,streams,chosenId);
+      if (!match) return fail(409,"The selected stream changed during registration. Refresh the results.");
     }
-    const prepared = await prepareAddonPlayback(target.row,streams);
+    const prepared = await prepareAddonPlayback(target.row,[match]);
     return Response.json({sourceId:target.row.id,prepared},{headers:noStore});
   } catch (error) { return errorReply(error); }
 });

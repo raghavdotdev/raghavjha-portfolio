@@ -9,13 +9,13 @@ import { useBase } from "./shell";
 import { Button } from "./ui";
 
 type Choice = {
-  addon:string; providerName:string; title:string; kind:"torrent"|"direct"; format:string;
-  sourceId?:string; editionId?:string; matches:number; qualities:number[];
+  addon:string; providerName:string; choiceId:string; title:string; kind:"torrent"|"direct"; format:string;
+  sourceId?:string; editionId?:string; matches:number; qualities:number[]; videoSize?:number;
 };
 type Unverified = {addon:string;providerName:string;kind:"direct"|"torrent";format:"mp4"|"hls"|"torrent";videoSize?:number};
 type Result = { choices:Choice[]; unverified?:Unverified[]; failedProviders:string[]; providerCount:number; incomplete:boolean };
 type Props = { tmdb:number; season?:number; episode?:number };
-const keyFor = (c:Choice) => c.addon+":"+(c.sourceId ?? c.editionId);
+const keyFor = (c:Choice) => c.choiceId;
 export function ProviderSources({tmdb,season,episode}:Props) {
   const {room,command,refresh} = useRoom();
   const base = useBase();
@@ -54,18 +54,21 @@ export function ProviderSources({tmdb,season,episode}:Props) {
     setBusy(true); setStatus("Rechecking selected source and preparing playback…");
     try {
       const reply=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
-        body:JSON.stringify({...fields,addon:choice.addon,sourceId:choice.sourceId,editionId:choice.editionId,rights:choice.editionId?rights:undefined})});
+        body:JSON.stringify({...fields,addon:choice.addon,choiceId:choice.choiceId,sourceId:choice.sourceId,editionId:choice.editionId,rights:choice.editionId?rights:undefined})});
       const data=await reply.json();
       if (!reply.ok) throw new Error(data.error || "Playback preparation failed.");
       const prepared=data as {sourceId:string;prepared:AddonPreparation};
       if (!prepared.sourceId || (choice.sourceId && prepared.sourceId!==choice.sourceId)) throw new Error("The selected source changed. Refresh results.");
       if (prepared.prepared.kind==="direct") setStatus("Checking playback in this browser…");
-      await probePreparedAddon(prepared.sourceId,prepared.prepared,controller.signal);
+      const selectedHeight=await probePreparedAddon(prepared.sourceId,prepared.prepared,controller.signal);
       controller.signal.throwIfAborted();
       await refresh("sources");
       controller.signal.throwIfAborted();
       setStatus("Opening synchronized playback…");
       if (!await command("load",{source:prepared.sourceId})) throw new Error("The room could not load this source. Try again.");
+      const qualityKey="afterhours:provider-quality:"+prepared.sourceId;
+      if (selectedHeight!==undefined) sessionStorage.setItem(qualityKey,String(selectedHeight));
+      else sessionStorage.removeItem(qualityKey);
       if (!controller.signal.aborted) router.push(`${base}/watch?play=1`);
     } catch(error) {
       if (!controller.signal.aborted) setStatus(error instanceof Error?error.message:"Playback preparation failed.");
@@ -89,7 +92,7 @@ export function ProviderSources({tmdb,season,episode}:Props) {
         {result.choices.map(c=><label key={keyFor(c)} className="flex cursor-pointer items-start gap-3 rounded-xl border border-blush/12 p-3">
           <input type="radio" name={`provider-source-${tmdb}-${season}-${episode}`} checked={selected===keyFor(c)} onChange={()=>{setSelected(keyFor(c));setRights(false);}} className="mt-1"/>
           <span className="min-w-0"><span className="block text-cream">{c.title}</span>
-          <span className="block text-sm text-ash">{c.providerName} · {c.kind==="torrent"?"Progressive video":c.format.toUpperCase()}{c.editionId?" · Published edition":""}{c.qualities.length?` · ${c.qualities.map(h=>h+"p").join(", ")}`:""}</span></span>
+          <span className="block text-sm text-ash">{c.providerName} · {c.kind==="torrent"?"Progressive video":c.format.toUpperCase()}{c.editionId?" · Published edition":""}{c.qualities.length?` · ${c.qualities.map(h=>h+"p").join(", ")}`:""}{c.videoSize?` · ${(c.videoSize/1_000_000).toFixed(0)} MB`:""}</span></span>
         </label>)}
       </fieldset>}
       {Boolean(result.unverified?.length) && <details className="rounded-xl border border-blush/12 p-3">

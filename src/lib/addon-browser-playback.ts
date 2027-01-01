@@ -21,4 +21,5 @@ export async function probePreparedAddon(sourceId: string, prepared: AddonPrepar
       throw new Error("This stream is not a finished playable video.");
   }
   signal?.throwIfAborted();
+  return (prepared.variantIndex===undefined ? actual.variants.find(v=>v.url===actual.url) : actual.variants[prepared.variantIndex])?.height;
 }
