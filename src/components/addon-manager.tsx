@@ -2,8 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { probeLink, probeVideo } from "@/lib/probe";
-import type { Playable } from "@/lib/types";
+import { probePreparedAddon } from "@/lib/addon-browser-playback";
 import { useRoom } from "./room-provider";
 import { useBase } from "./shell";
 import { Button } from "./ui";
@@ -81,16 +80,7 @@ export function AddonManager({ room }: { room: string }) {
       if(d.sourceId!==preview.sourceId)throw new Error("The source changed; test the response again.");
       if(d.prepared.kind==="direct"){
         setStatus("Checking video compatibility in this browser…");
-        // Use the regular room-authorized resolver, not a URL supplied by the add-on.
-        const reply=await fetch(`/api/sources/${d.sourceId}`,{cache:"no-store"});
-        if(!reply.ok)throw new Error("The existing authorized video is unavailable.");
-        const actual=await reply.json() as Playable;
-        const url=d.prepared.variantIndex===undefined?actual.url:actual.variants[d.prepared.variantIndex]?.url;
-        if(!url || actual.kind!==d.prepared.playback)throw new Error("The source changed; test the response again.");
-        if(actual.kind==="mp4"){
-          const info=await probeVideo(url);
-          if(!info.seekable || !Number.isFinite(info.duration) || info.duration<=0 || !info.height)throw new Error("This video is not seekable or playable in this browser.");
-        }else await probeLink(url,true);
+        await probePreparedAddon(d.sourceId,d.prepared);
       }
       setStatus("Source prepared. Opening synchronized playback…");
       if(!await command("load",{source:preview.sourceId}))throw new Error("The room could not load this source. Try again.");

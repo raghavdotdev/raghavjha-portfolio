@@ -55,12 +55,22 @@ export async function lookupApprovedStreams(
   config: ApprovedAddonConfig, identity: AddonIdentity, approval: ApprovedAddonStreams,
   request: typeof fetch = fetch,
 ): Promise<AddonStream[]> {
+  return (await lookupApprovedStreamGroups(config, identity, [approval], request))[0];
+}
+
+/** Fetch a provider's response once per identity, applying each independent
+ * source grant separately. Never merge grants or return unfiltered responses. */
+export async function lookupApprovedStreamGroups(
+  config: ApprovedAddonConfig, identity: AddonIdentity, approvals: readonly ApprovedAddonStreams[],
+  request: typeof fetch = fetch,
+): Promise<AddonStream[][]> {
   const id = addonVideoId(identity);
-  if (!id || (!approval.approvedUrls.size && !approval.approvedTorrents?.size)) return [];
+  const empty = () => approvals.map(() => [] as AddonStream[]);
+  if (!id || !approvals.some(a => a.approvedUrls.size || a.approvedTorrents?.size)) return empty();
   const { url, manifest } = await readVerifiedManifest(config, request);
-  if (!supportsAddonStreams(manifest,identity.type,id)) return [];
-  const response = await readJson(new URL(`stream/${identity.type}/${id}.json`,url),request);
-  return readApprovedStreams(response,approval);
+  if (!supportsAddonStreams(manifest, identity.type, id)) return empty();
+  const response = await readJson(new URL(`stream/${identity.type}/${id}.json`, url), request);
+  return approvals.map(approval => readApprovedStreams(response, approval));
 }
 
 export async function lookupApprovedMovie(config: ApprovedAddonConfig, film: ApprovedMovie, request: typeof fetch = fetch): Promise<MediaSource[]> {

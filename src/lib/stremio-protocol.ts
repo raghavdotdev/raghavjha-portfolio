@@ -87,7 +87,7 @@ export function readApprovedStreams(response: unknown, approval: ApprovedAddonSt
     } else {
       if (typeof stream.infoHash !== "string" || !/^[a-f0-9]{40}$/i.test(stream.infoHash)) continue;
       const pin=approval.approvedTorrents?.get(stream.infoHash.toLowerCase());
-      if (!pin || !/^[a-z0-9-]{1,60}$/.test(pin.catalogueId)) continue;
+      if (!pin || !/^(?:[a-z0-9-]{1,60}|licensed-[0-9a-f]{64})$/.test(pin.catalogueId)) continue;
       // A provider index is only an assertion; the reviewed worker chooses first.
       if (pin.fileIndex !== undefined && !("fileIdx" in stream)) continue;
       if ("fileIdx" in stream && (!Number.isInteger(stream.fileIdx) || (stream.fileIdx as number)<0 || (stream.fileIdx as number)>999 ||

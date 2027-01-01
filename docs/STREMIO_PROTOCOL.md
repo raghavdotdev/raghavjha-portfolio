@@ -25,7 +25,7 @@ For optional additional providers:
 - Requests are made only to the server-approved HTTPS manifest origin, with redirects disabled, no credentials, a response-size cap and timeout. The preview route checks admin status, room access (and registration for additional providers), and source rights/scope via the existing database policies.
 - Tests use synthetic response fixtures, not live third-party provider responses. Provider-specific authentication, arbitrary external URLs, arbitrary torrent ingestion, external subtitle fetching, and third-party proxy/header handling are not enabled.
 
-No new database migration is required. Live testing still requires the built-in or an operator-approved registered provider returning a matching source; torrent playback requires the private reviewed streaming backend to be deployed.
+The legacy administrator preview requires no new migration; title-page discovery requires the migration described below. Live testing still requires the built-in or an operator-approved registered provider returning a matching source; torrent playback requires the private reviewed streaming backend to be deployed.
 
 ## Playback preparation and failures
 
@@ -42,3 +42,14 @@ Update the private worker and web app together. This integration is tested again
 The registration and preparation routes use the server-only `src/lib/addon-authorization-policy.ts` contract. The default implementation combines the fixed provider with the configured allowlist and source decisions to the existing authorized catalogue. Operators implementing their own policy can replace the four functions in that module without modifying the routes. Return no provider or a null source grant for missing or rejected records. Provider records must be independently trusted server-side; source grants must identify verified media, not simply echo remote response fields. The registration, room/source permissions, manifest validation, source matching, and worker catalogue/file verification remain independent of the policy.
 
 Run `npm run test:addon-policy` to exercise manifest verification, stream parsing and playback preparation using an isolated fixture policy, mock HTTPS responses and no environment configuration, database, provider or streaming worker. This test does not enable any runtime authorization bypass. The production default remains in effect until the operator implements a replacement.
+
+
+## Discover and play from a title
+
+Open a movie or expand an exact TV episode, then choose **Find sources**. Afterhours reads enabled providers for your room, checks their current manifests and responses, and lists matching independently authorized room/library sources. Discovery does not create a source, start a torrent session, or expose raw provider URLs or hashes. A provider failure is shown separately so another provider can still be selected.
+
+A room owner who is also an administrator can discover independently published, active licensed editions even before they are added to the room. Both the metadata registry and the operator's local edition grant must match the requested title or episode. Selecting a published edition and confirming permission creates the existing reviewed room source through its authorized RPC; the provider response itself cannot create grants. Existing sources can be selected by either room member. A selection is a provider/source pair, not a particular rendition: normal quality selection stays in the shared player. To bound work, discovery checks up to 24 matching ready sources and 24 published editions per title.
+
+**Prepare and play together** rechecks the selected provider, source authorization and provider response. Direct video is probed in the browser; the private reviewed worker independently selects and checks the pinned file and playback mode. Only after successful preparation does the client issue the existing synchronized load command. No live provider is required by the offline test suite.
+
+Apply migration `20270101000002_room_addon_discovery.sql` before deploying the web update so all room members can read their room's registered provider IDs. Registration and removal remain admin-only. Previously published editions and the streaming worker require their existing configuration. A published edition may remain in the room if worker preparation fails, allowing a retry without duplicate imports.

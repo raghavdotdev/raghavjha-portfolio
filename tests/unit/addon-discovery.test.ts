@@ -1,0 +1,52 @@
+import { describe,expect,it,vi } from "vitest";
+import { activeRoomProviders, discoverAddonChoices, eligibleForDiscovery, recheckAddonChoice, type DiscoveryTarget } from "@/lib/addon-discovery";
+import { lookupApprovedStreamGroups } from "@/lib/approved-addon-client";
+import { readApprovedStreams } from "@/lib/stremio-protocol";
+import type { AddonEntry } from "@/lib/addon-config";
+import type { SourceRow } from "@/lib/providers";
+vi.mock("server-only",()=>({}));
+const provider:AddonEntry={id:"owned",name:"Owned library",manifestUrl:"https://provider.test/manifest.json",expectedAddonId:"owned",trustedOrigin:"https://provider.test"};
+const builtin:AddonEntry={...provider,id:"built-in",builtIn:true};
+const other:AddonEntry={...provider,id:"other",name:"Other provider"};
+const url="https://media.test/owned.mp4", second="https://media.test/second.mp4";
+const row={id:"source",room_id:"room",title:"Owned title",status:"ready",rights_confirmed:true,provider:"direct",kind:"mp4",ref:url,tmdb_id:42,media_type:"tv",season_number:1,episode_number:2,renditions:[]} as unknown as SourceRow;
+const episode={namespace:"tmdb",type:"episode",seriesId:42,season:1,episode:2} as const;
+const identity={type:"series",imdbId:"tt1234567",season:1,episode:2} as const;
+const target:DiscoveryTarget={row,grant:{identity,approval:{approvedUrls:new Set([url])}}};
+const another:DiscoveryTarget={row:{...row,id:"second",ref:second},grant:{identity,approval:{approvedUrls:new Set([second])}}};
+const manifest={id:"owned",types:["series"],resources:["stream"]};
+describe("title provider source discovery",()=>{
+  it("uses only room-enabled providers and exact episode/room/readiness/rights",()=>{
+    expect(activeRoomProviders([builtin,provider,other],["owned","missing"])).toEqual([builtin,provider]);
+    expect(eligibleForDiscovery(row,episode,"room")).toBe(true);
+    for (const invalid of [{...row,episode_number:3},{...row,room_id:"other"},{...row,status:"processing" as const},{...row,rights_confirmed:false}])
+      expect(eligibleForDiscovery(invalid,episode,"room")).toBe(false);
+  });
+  it("fetches each provider identity once and does not combine independent approvals",async()=>{
+    const request=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(manifest)).mockResolvedValueOnce(Response.json({streams:[{url},{url:second},{url:"https://unknown.test/other.mp4"}]}));
+    const result=await discoverAddonChoices([provider],[target,another],(p,i,grants)=>lookupApprovedStreamGroups(p,i,grants,request));
+    expect(result.choices.map(c=>[c.addon,"sourceId" in c ? c.sourceId : null,c.matches])).toEqual([["owned","source",1],["owned","second",1]]);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(String(request.mock.calls[1][0])).toBe("https://provider.test/stream/series/tt1234567:1:2.json");
+    expect(JSON.stringify(result)).not.toContain("https://");
+  });
+  it("keeps other provider results when one is unavailable and rechecks the selected provider",async()=>{
+    const lookup=vi.fn<typeof lookupApprovedStreamGroups>().mockRejectedValueOnce(new Error("secret")).mockResolvedValueOnce([[{kind:"direct",url,format:"mp4",metadata:{}}]]);
+    const result=await discoverAddonChoices([other,provider],[target],lookup);
+    expect(result.failedProviders).toEqual(["Other provider"]);
+    expect(result.choices).toHaveLength(1);
+    lookup.mockResolvedValueOnce([[]]);
+    expect(await recheckAddonChoice(provider,target,lookup)).toEqual([]);
+    expect(lookup).toHaveBeenLastCalledWith(provider,identity,[target.grant.approval]);
+  });
+  it("discovers a runtime published edition without exposing torrent descriptors or starting a worker",async()=>{
+    const editionId="licensed-"+"a".repeat(64), hash="b".repeat(40);
+    const edition:DiscoveryTarget={row:{...row,provider:"reviewed_torrent",ref:editionId},editionId,grant:{identity,approval:{approvedUrls:new Set(),approvedTorrents:new Map([[hash,{catalogueId:editionId,fileIndex:2}]])}}};
+    const lookup=vi.fn<typeof lookupApprovedStreamGroups>().mockImplementation(async (_p,_i,grants)=>grants.map(g=>readApprovedStreams({streams:[{infoHash:hash,fileIdx:2},{infoHash:hash,fileIdx:1},{infoHash:"c".repeat(40)}]},g)));
+    const result=await discoverAddonChoices([provider],[edition],lookup);
+    expect(result.choices).toMatchObject([{editionId,kind:"torrent",matches:1}]);
+    expect(JSON.stringify(result)).not.toContain(hash);
+    expect(result.choices[0]).not.toHaveProperty("sourceId");
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+});

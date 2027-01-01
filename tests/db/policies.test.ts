@@ -222,3 +222,20 @@ describe("episode source identity",()=>{
     await owner.c.from("media_sources").delete().eq("id",created.data!.id);
   });
 });
+
+
+describe("room provider discovery registration visibility", () => {
+  it("allows room members to read registered IDs without granting registration writes", async () => {
+    const admin = createClient(url, process.env.SUPABASE_SECRET_KEY!, {auth:{persistSession:false}});
+    const entry = {room_id:room,addon_id:"fixture-provider"};
+    expect((await admin.from("room_addons").insert(entry)).error).toBeNull();
+    try {
+      expect((await owner.c.from("room_addons").select("addon_id").eq("room_id",room)).data).toContainEqual({addon_id:entry.addon_id});
+      expect((await friend.c.from("room_addons").select("addon_id").eq("room_id",room)).data).toContainEqual({addon_id:entry.addon_id});
+      expect((await stranger.c.from("room_addons").select("addon_id").eq("room_id",room)).data).toEqual([]);
+      expect((await friend.c.from("room_addons").insert({...entry,addon_id:"unapproved"})).error).not.toBeNull();
+      expect((await friend.c.from("room_addons").delete().eq("room_id",room).eq("addon_id",entry.addon_id).select("addon_id")).data).toEqual([]);
+      expect((await admin.from("room_addons").select("addon_id").eq("room_id",room).eq("addon_id",entry.addon_id)).data).toEqual([{addon_id:entry.addon_id}]);
+    } finally { await admin.from("room_addons").delete().eq("room_id",room).eq("addon_id",entry.addon_id); }
+  });
+});
