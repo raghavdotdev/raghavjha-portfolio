@@ -102,6 +102,41 @@ export function readApprovedStreams(response: unknown, approval: ApprovedAddonSt
   return output;
 }
 
+/** Metadata-only discovery. A candidate has no playback URL, torrent hash,
+ * tracker, filename or raw provider text. Matching grants stay server-side. */
+export type UnverifiedCandidate = {kind:"direct"|"torrent";format:"mp4"|"hls"|"torrent";videoSize?:number};
+export function readUnverifiedCandidates(response: unknown, approvals: readonly ApprovedAddonStreams[]): UnverifiedCandidate[] {
+  if (!record(response) || !Array.isArray(response.streams)) return [];
+  const seen = new Set<string>();
+  const output: UnverifiedCandidate[] = [];
+  for (const stream of response.streams.slice(0,100)) {
+    if (!record(stream) || unsupported.some(key=>key in stream) || ("url" in stream) === ("infoHash" in stream)) continue;
+    const hints = stream.behaviorHints === undefined ? {} : stream.behaviorHints;
+    if (!safeHints(hints)) continue;
+    let key:string, kind:UnverifiedCandidate["kind"], format:UnverifiedCandidate["format"];
+    if ("url" in stream) {
+      if (typeof stream.url !== "string" || stream.url.length > 2000 || "fileIdx" in stream || hints.notWebReady === true) continue;
+      let url:URL; try { url=new URL(stream.url); } catch { continue; }
+      if (url.protocol!=="https:" || url.username || url.password || url.hash) continue;
+      const path=url.pathname.toLowerCase();
+      if (path.endsWith(".mp4")) format="mp4";
+      else if (path.endsWith(".m3u8")) format="hls";
+      else continue;
+      key="direct:"+url.href; kind="direct";
+    } else {
+      if (typeof stream.infoHash!=="string" || !/^[a-f0-9]{40}$/i.test(stream.infoHash)) continue;
+      if ("fileIdx" in stream && (!Number.isInteger(stream.fileIdx) || (stream.fileIdx as number)<0 || (stream.fileIdx as number)>999)) continue;
+      key="torrent:"+stream.infoHash.toLowerCase()+":"+String(stream.fileIdx??"unknown"); kind="torrent"; format="torrent";
+    }
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (approvals.some(grant=>readApprovedStreams({streams:[stream]},grant).length>0)) continue;
+    const {videoSize}=metadata(stream,hints);
+    output.push({kind,format,...(videoSize===undefined?{}:{videoSize})});
+  }
+  return output;
+}
+
 /** Legacy direct-video API preserved for existing callers. */
 export function readApprovedMovieStreams(response: unknown, approvedUrls: ReadonlySet<string>, film:{id:string;title:string}): MediaSource[] {
   return readApprovedStreams(response,{approvedUrls}).flatMap((stream,i)=>stream.kind === "direct" ?

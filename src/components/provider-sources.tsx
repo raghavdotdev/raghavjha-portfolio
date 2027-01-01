@@ -12,7 +12,8 @@ type Choice = {
   addon:string; providerName:string; title:string; kind:"torrent"|"direct"; format:string;
   sourceId?:string; editionId?:string; matches:number; qualities:number[];
 };
-type Result = { choices:Choice[]; failedProviders:string[]; providerCount:number; incomplete:boolean };
+type Unverified = {addon:string;providerName:string;kind:"direct"|"torrent";format:"mp4"|"hls"|"torrent";videoSize?:number};
+type Result = { choices:Choice[]; unverified?:Unverified[]; failedProviders:string[]; providerCount:number; incomplete:boolean };
 type Props = { tmdb:number; season?:number; episode?:number };
 const keyFor = (c:Choice) => c.addon+":"+(c.sourceId ?? c.editionId);
 export function ProviderSources({tmdb,season,episode}:Props) {
@@ -40,7 +41,7 @@ export function ProviderSources({tmdb,season,episode}:Props) {
       if (!reply.ok) throw new Error(data.error || "Could not discover sources.");
       if (controller.signal.aborted) return;
       setResult(data as Result);
-      setStatus(data.choices.length ? "Choose a source to prepare for your room." : "No matching authorized sources were returned.");
+      setStatus(data.choices.length ? "Choose a source to prepare for your room." : data.unverified?.length ? "Providers returned candidates, but none are authorized for playback yet." : "No supported sources were returned.");
     } catch(error) {
       if (!controller.signal.aborted) setStatus(error instanceof Error?error.message:"Could not discover sources.");
     } finally {
@@ -91,6 +92,13 @@ export function ProviderSources({tmdb,season,episode}:Props) {
           <span className="block text-sm text-ash">{c.providerName} · {c.kind==="torrent"?"Progressive video":c.format.toUpperCase()}{c.editionId?" · Published edition":""}{c.qualities.length?` · ${c.qualities.map(h=>h+"p").join(", ")}`:""}</span></span>
         </label>)}
       </fieldset>}
+      {Boolean(result.unverified?.length) && <details className="rounded-xl border border-blush/12 p-3">
+        <summary className="cursor-pointer text-sm text-ash">{result.unverified!.length} unverified provider candidate(s)</summary>
+        <p className="mt-2 text-sm text-ash">These candidates are not playable until the media has been independently verified and published or linked to your room. Refresh after registration to see eligible matches.</p>
+        <ul className="mt-2 space-y-1 text-sm text-ash">
+          {result.unverified!.map((c,i)=><li key={c.addon+":"+i}>{c.providerName} · {c.format.toUpperCase()}{c.videoSize ? " · "+(c.videoSize/1_000_000).toFixed(0)+" MB" : ""}</li>)}
+        </ul>
+      </details>}
       {choice?.editionId && <label className="flex items-start gap-2 text-sm text-ash"><input type="checkbox" checked={rights} disabled={busy} onChange={e=>setRights(e.target.checked)} className="mt-1"/>I have permission to stream this published edition in our room.</label>}
       {result.choices.length>0 && <Button type="button" busy={busy} disabled={!choice || Boolean(choice.editionId && !rights)} onClick={()=>void prepare()}><Play size={16}/>Prepare and play together</Button>}
     </>}

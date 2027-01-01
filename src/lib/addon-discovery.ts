@@ -1,6 +1,6 @@
 import "server-only";
-import { addonVideoId, type AddonStream } from "./stremio-protocol";
-import { lookupApprovedStreamGroups } from "./approved-addon-client";
+import { addonVideoId, type AddonIdentity, type AddonStream } from "./stremio-protocol";
+import { lookupApprovedStreamGroups, lookupProviderDiscovery } from "./approved-addon-client";
 import type { AddonEntry } from "./addon-config";
 import type { AddonSourceGrant } from "./addon-authorization-policy";
 import type { SourceRow } from "./providers";
@@ -57,6 +57,36 @@ export async function discoverAddonChoices(
     };
   }));
   return { choices: results.flatMap(r => r.choices), failedProviders: results.flatMap(r => r.failed) };
+}
+
+/** Title-first discovery: the same verified provider response yields approved
+ * choices and non-playable, metadata-only candidates, even with no room sources. */
+export async function discoverTitleAddonChoices(
+  providers: AddonEntry[], identity: AddonIdentity|null, targets: DiscoveryTarget[],
+  lookup: typeof lookupProviderDiscovery = lookupProviderDiscovery,
+) {
+  if (!identity) return {choices:[],unverified:[],failedProviders:[]};
+  const matching=targets.filter(t=>t.grant.identity.type===identity.type &&
+    addonVideoId(t.grant.identity)===addonVideoId(identity));
+  const results=await Promise.allSettled(providers.map(async provider=>{
+    const data=await lookup(provider,identity,matching.map(t=>t.grant.approval));
+    return {
+      choices: matching.flatMap((target,i)=>{
+        const matches=matchingStreams(target,data.matches[i]??[]);
+        if(!matches.length) return [];
+        return [{addon:provider.id,providerName:provider.name,
+          ...(target.editionId?{editionId:target.editionId}:{sourceId:target.row.id}),
+          title:target.row.title,kind:matches[0].kind,format:target.row.kind,matches:matches.length,
+          qualities:[...new Set(target.row.renditions.map(r=>r.height).filter(h=>h>0))].sort((a,b)=>a-b)}];
+      }),
+      unverified: data.unverified.map(c=>({...c,providerName:provider.name,addon:provider.id})),
+    };
+  }));
+  return {
+    choices:results.flatMap(r=>r.status==="fulfilled"?r.value.choices:[]),
+    unverified:results.flatMap(r=>r.status==="fulfilled"?r.value.unverified:[]),
+    failedProviders:results.flatMap((r,i)=>r.status==="rejected"?[providers[i].name]:[]),
+  };
 }
 
 export async function recheckAddonChoice(provider: AddonEntry, target: DiscoveryTarget, lookup: typeof lookupApprovedStreamGroups = lookupApprovedStreamGroups) {

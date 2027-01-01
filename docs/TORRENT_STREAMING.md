@@ -76,7 +76,7 @@ old source. No arbitrary tracker, magnet or source URL is supplied to the worker
 
 After applying the new migration, the operator can inspect metadata-only records
 with `node media/torrent/list-licensed-editions.mjs` under the configured environment.
-The output contains no peer descriptors and marks new entries inactive. Only the
+The output contains no peer descriptors and marks new entries inactive. To publish a specifically reviewed grant without hand-writing SQL, the operator can use `node --env-file=.env.operator media/torrent/publish-licensed-edition.mjs --edition <reviewed-edition-id> --confirm-publish`. This upserts only that grant's metadata and requires a verified TMDB identity, the local registry file and an operator database credential; do not share that credential with the peer worker. The command does not approve provider candidates or obtain torrents. Refresh provider discovery after publication. Only the
 database operator can publish independently verified records in
 `licensed_stream_editions`. Room administrators can then add those published
 editions from the existing Torrent library, confirming rights as before. The

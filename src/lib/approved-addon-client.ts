@@ -1,5 +1,5 @@
 import "server-only";
-import { addonVideoId, readApprovedStreams, supportsAddonStreams, type AddonIdentity, type AddonStream, type ApprovedAddonStreams } from "./stremio-protocol";
+import { addonVideoId, readApprovedStreams, readUnverifiedCandidates, supportsAddonStreams, type AddonIdentity, type AddonStream, type ApprovedAddonStreams } from "./stremio-protocol";
 import { EMBEDDED_ADDON } from "./addon-config";
 import type { MediaSource } from "./media-registry";
 
@@ -71,6 +71,21 @@ export async function lookupApprovedStreamGroups(
   if (!supportsAddonStreams(manifest, identity.type, id)) return empty();
   const response = await readJson(new URL(`stream/${identity.type}/${id}.json`, url), request);
   return approvals.map(approval => readApprovedStreams(response, approval));
+}
+
+/** Discover supported candidates with or without existing grants. Only the
+ * approved matches can enter playback; unverified results are metadata-only. */
+export async function lookupProviderDiscovery(
+  config: ApprovedAddonConfig, identity: AddonIdentity, approvals: readonly ApprovedAddonStreams[],
+  request: typeof fetch = fetch,
+) {
+  const id=addonVideoId(identity);
+  const empty=()=>({matches:approvals.map(()=>[] as AddonStream[]),unverified:readUnverifiedCandidates(null,[])});
+  if(!id) return empty();
+  const {url,manifest}=await readVerifiedManifest(config,request);
+  if(!supportsAddonStreams(manifest,identity.type,id)) return empty();
+  const response=await readJson(new URL(`stream/${identity.type}/${id}.json`,url),request);
+  return {matches:approvals.map(grant=>readApprovedStreams(response,grant)),unverified:readUnverifiedCandidates(response,approvals)};
 }
 
 export async function lookupApprovedMovie(config: ApprovedAddonConfig, film: ApprovedMovie, request: typeof fetch = fetch): Promise<MediaSource[]> {

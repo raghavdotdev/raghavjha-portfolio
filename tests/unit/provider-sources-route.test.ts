@@ -1,5 +1,5 @@
 import { beforeEach,expect,it,vi } from "vitest";
-const mocks=vi.hoisted(()=>({room:vi.fn(),registered:vi.fn(),rows:vi.fn(),source:vi.fn(),admin:vi.fn(),grant:vi.fn(),lookup:vi.fn(),prepare:vi.fn(),published:vi.fn(),metadata:vi.fn(),edition:vi.fn()}));
+const mocks=vi.hoisted(()=>({room:vi.fn(),registered:vi.fn(),rows:vi.fn(),source:vi.fn(),admin:vi.fn(),grant:vi.fn(),discovery:vi.fn(),lookup:vi.fn(),prepare:vi.fn(),published:vi.fn(),metadata:vi.fn(),edition:vi.fn()}));
 vi.mock("server-only",()=>({}));
 vi.mock("@/lib/api",()=>({
   fail:(status:number,error:string)=>Response.json({error},{status}),
@@ -16,7 +16,7 @@ vi.mock("@/lib/api",()=>({
   }}}),
 }));
 vi.mock("@/lib/addon-authorization-policy",()=>({addonAuthorization:{providers:()=>[{id:"owned",name:"Owned",manifestUrl:"https://owned.test/manifest.json",trustedOrigin:"https://owned.test"}],source:mocks.grant}}));
-vi.mock("@/lib/approved-addon-client",()=>({lookupApprovedStreamGroups:mocks.lookup}));
+vi.mock("@/lib/approved-addon-client",()=>({lookupApprovedStreamGroups:mocks.lookup,lookupProviderDiscovery:mocks.discovery}));
 vi.mock("@/lib/addon-playback",()=>({prepareAddonPlayback:mocks.prepare}));
 vi.mock("../../media/torrent/stream-editions.mjs",()=>({streamEdition:mocks.edition}));
 vi.mock("@/lib/tmdb",()=>({detail:mocks.metadata}));
@@ -38,6 +38,7 @@ beforeEach(()=>{
   mocks.grant.mockResolvedValue({identity:{type:"series",imdbId:"tt1234567",season:1,episode:2},approval:{approvedUrls:new Set([stream.url])}});
   mocks.metadata.mockResolvedValue({tmdb_id:42,media_type:"tv",imdb_id:"tt1234567"});
   mocks.lookup.mockResolvedValue([[stream]]);
+  mocks.discovery.mockResolvedValue({matches:[[stream]],unverified:[]});
   mocks.prepare.mockResolvedValue({kind:"direct",playback:"mp4"});
 });
 it("discovers a member's exact episode without starting playback or exposing a URL",async()=>{
@@ -89,4 +90,18 @@ it("materializes an independently published edition only after rights confirmati
   expect(mocks.admin).toHaveBeenCalledWith("add_reviewed_stream",{p_room:room,p_catalog:editionId,p_rights:true});
   expect(mocks.lookup).toHaveBeenCalledTimes(2);
   expect(mocks.prepare).toHaveBeenCalledWith(expect.objectContaining({id:source,ref:editionId}),[torrent]);
+});
+
+it("queries the selected episode even when the room has no registered sources; candidates cannot be played",async()=>{
+  mocks.rows.mockResolvedValue({data:[]});
+  mocks.discovery.mockResolvedValue({matches:[],unverified:[{kind:"torrent",format:"torrent"}]});
+  const r=await GET(new Request(endpoint+"?"+new URLSearchParams(fields)),ctx);
+  expect(r.status).toBe(200);
+  const data=await r.json();
+  expect(data.choices).toEqual([]);
+  expect(data.unverified).toEqual([{kind:"torrent",format:"torrent",providerName:"Owned",addon:"owned"}]);
+  expect(mocks.discovery).toHaveBeenCalledWith(expect.objectContaining({id:"owned"}),{type:"series",imdbId:"tt1234567",season:1,episode:2},[]);
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  expect((await POST(req({sourceId:undefined,candidateIndex:0}),ctx)).status).toBe(400);
+  expect(mocks.prepare).not.toHaveBeenCalled();
 });
