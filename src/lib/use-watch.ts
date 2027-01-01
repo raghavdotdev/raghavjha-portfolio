@@ -72,8 +72,15 @@ export function useWatch(video: HTMLVideoElement | null, source: Source | null) 
     const key = `${playable.id}:${attempt}:${file?.name ?? ""}`;
     if (loadedKey.current === key) return;
     loadedKey.current = key;
+    const preferenceKey="afterhours:provider-quality:"+playable.id;
+    const selectedHeight=Number(sessionStorage.getItem(preferenceKey));
+    sessionStorage.removeItem(preferenceKey);
     const saved = sessionStorage.getItem("afterhours:quality");
-    const quality: Quality = saved && saved !== "auto" ? Number(saved) : "auto";
+    // A provider selection is a one-time local quality request. Respect the
+    // viewer's low-data setting and leave other viewers' preferences independent.
+    const selected=playable.variants.some(v=>v.height===selectedHeight && selectedHeight>0);
+    const quality: Quality = selected ? (getData().lowData && selectedHeight>360 ? "auto" : selectedHeight) :
+      saved && saved !== "auto" ? Number(saved) : "auto";
     s.current.ready = playable.id;
     void player.current.load(playable, {
       startAt: expectedPosition(state.current, serverNow()), quality, lowData: getData().lowData, renditions: renditions ?? [], file: file ?? undefined,

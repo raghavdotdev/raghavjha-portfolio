@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { addonVideoId, type AddonIdentity, type AddonStream } from "./stremio-protocol";
 import { lookupApprovedStreamGroups, lookupProviderDiscovery } from "./approved-addon-client";
 import type { AddonEntry } from "./addon-config";
@@ -59,6 +60,35 @@ export async function discoverAddonChoices(
   return { choices: results.flatMap(r => r.choices), failedProviders: results.flatMap(r => r.failed) };
 }
 
+/** Stable selection identifier, not an authorization credential. It binds the
+ * exact eligible descriptor to its provider and source. A published edition
+ * uses its edition ref so it remains stable when materialized for a room. */
+export function addonChoiceId(provider: AddonEntry, target: DiscoveryTarget, stream: AddonStream): string {
+  const binding=target.row.provider==="reviewed_torrent"
+    ? ["edition",target.row.ref,target.row.room_id] : ["source",target.row.id,target.row.room_id];
+  const descriptor=stream.kind==="direct"
+    ? ["direct",stream.format,stream.url] : ["torrent",stream.catalogueId,stream.declaredFileIndex??null];
+  return createHash("sha256").update(JSON.stringify([provider.id,addonVideoId(target.grant.identity),binding,descriptor])).digest("hex");
+}
+
+/** Reorderings don't alter IDs. Legacy clients without IDs may only select a
+ * single unambiguous match. Never silently fall back to a different stream. */
+export function selectAddonMatch(provider: AddonEntry, target: DiscoveryTarget, streams: AddonStream[], choiceId?: string) {
+  if (!choiceId) return streams.length===1 ? streams[0] : undefined;
+  return streams.find(stream=>addonChoiceId(provider,target,stream)===choiceId);
+}
+
+function individualChoices(provider: AddonEntry, target: DiscoveryTarget, streams: AddonStream[]) {
+  return matchingStreams(target,streams).map(stream=>{
+    const quality=stream.kind==="direct"?target.row.renditions.find(r=>r.ref===stream.url)?.height:undefined;
+    const videoSize=stream.metadata.videoSize;
+    return {addon:provider.id,providerName:provider.name,choiceId:addonChoiceId(provider,target,stream),
+      ...(target.editionId?{editionId:target.editionId}:{sourceId:target.row.id}),
+      title:target.row.title,kind:stream.kind,format:target.row.kind,matches:1,
+      qualities:quality && quality>0?[quality]:[],...(videoSize===undefined?{}:{videoSize})};
+  });
+}
+
 /** Title-first discovery: the same verified provider response yields approved
  * choices and non-playable, metadata-only candidates, even with no room sources. */
 export async function discoverTitleAddonChoices(
@@ -71,14 +101,7 @@ export async function discoverTitleAddonChoices(
   const results=await Promise.allSettled(providers.map(async provider=>{
     const data=await lookup(provider,identity,matching.map(t=>t.grant.approval));
     return {
-      choices: matching.flatMap((target,i)=>{
-        const matches=matchingStreams(target,data.matches[i]??[]);
-        if(!matches.length) return [];
-        return [{addon:provider.id,providerName:provider.name,
-          ...(target.editionId?{editionId:target.editionId}:{sourceId:target.row.id}),
-          title:target.row.title,kind:matches[0].kind,format:target.row.kind,matches:matches.length,
-          qualities:[...new Set(target.row.renditions.map(r=>r.height).filter(h=>h>0))].sort((a,b)=>a-b)}];
-      }),
+      choices: matching.flatMap((target,i)=>individualChoices(provider,target,data.matches[i]??[])),
       unverified: data.unverified.map(c=>({...c,providerName:provider.name,addon:provider.id})),
     };
   }));

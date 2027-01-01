@@ -1,5 +1,5 @@
 import { describe,expect,it,vi } from "vitest";
-import { activeRoomProviders, discoverAddonChoices, discoverTitleAddonChoices, eligibleForDiscovery, recheckAddonChoice, type DiscoveryTarget } from "@/lib/addon-discovery";
+import { activeRoomProviders, addonChoiceId, selectAddonMatch, discoverAddonChoices, discoverTitleAddonChoices, eligibleForDiscovery, recheckAddonChoice, type DiscoveryTarget } from "@/lib/addon-discovery";
 import { lookupApprovedStreamGroups, lookupProviderDiscovery } from "@/lib/approved-addon-client";
 import { readApprovedStreams } from "@/lib/stremio-protocol";
 import type { AddonEntry } from "@/lib/addon-config";
@@ -74,4 +74,25 @@ it("uses the same response for authorized choices and remaining metadata-only ca
   expect(result.choices).toMatchObject([{sourceId:"source"}]);
   expect(result.unverified).toHaveLength(1);
   expect(JSON.stringify(result)).not.toContain(second);
+});
+
+it("offers separate eligible renditions and binds selection to the exact current descriptor",async()=>{
+  const both:DiscoveryTarget={...target,row:{...row,provider:"managed",renditions:[{height:360,kbps:500,ref:url},{height:720,kbps:1500,ref:second}]},grant:{identity,approval:{approvedUrls:new Set([url,second])}}};
+  const a={kind:"direct",url,format:"mp4",metadata:{}} as const,b={kind:"direct",url:second,format:"mp4",metadata:{videoSize:1000}} as const;
+  const result=await discoverTitleAddonChoices([provider],identity,[both],async()=>({matches:[[a,b]],unverified:[]}));
+  expect(result.choices).toHaveLength(2);
+  expect(result.choices.map(c=>c.qualities)).toEqual([[360],[720]]);
+  expect(result.choices[0].choiceId).not.toBe(result.choices[1].choiceId);
+  expect(selectAddonMatch(provider,both,[b,a],result.choices[0].choiceId)).toEqual(a);
+  expect(selectAddonMatch(provider,both,[b],result.choices[0].choiceId)).toBeUndefined();
+  expect(selectAddonMatch(provider,both,[a,b])).toBeUndefined();
+  expect(JSON.stringify(result)).not.toContain(url);
+});
+it("preserves an edition selection across materialization without accepting a changed file",()=>{
+  const editionId="licensed-"+"a".repeat(64);
+  const edition:DiscoveryTarget={row:{...row,ref:editionId,provider:"reviewed_torrent",id:editionId},editionId,grant:{identity,approval:{approvedUrls:new Set()}}};
+  const created:DiscoveryTarget={...edition,row:{...edition.row,id:"new-room-source"},editionId:undefined};
+  const stream={kind:"torrent",catalogueId:editionId,declaredFileIndex:2,metadata:{}} as const;
+  expect(addonChoiceId(provider,edition,stream)).toBe(addonChoiceId(provider,created,stream));
+  expect(selectAddonMatch(provider,created,[{...stream,declaredFileIndex:3}],addonChoiceId(provider,edition,stream))).toBeUndefined();
 });
