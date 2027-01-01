@@ -1,6 +1,6 @@
 import { describe,expect,it,vi } from "vitest";
-import { activeRoomProviders, discoverAddonChoices, eligibleForDiscovery, recheckAddonChoice, type DiscoveryTarget } from "@/lib/addon-discovery";
-import { lookupApprovedStreamGroups } from "@/lib/approved-addon-client";
+import { activeRoomProviders, discoverAddonChoices, discoverTitleAddonChoices, eligibleForDiscovery, recheckAddonChoice, type DiscoveryTarget } from "@/lib/addon-discovery";
+import { lookupApprovedStreamGroups, lookupProviderDiscovery } from "@/lib/approved-addon-client";
 import { readApprovedStreams } from "@/lib/stremio-protocol";
 import type { AddonEntry } from "@/lib/addon-config";
 import type { SourceRow } from "@/lib/providers";
@@ -49,4 +49,29 @@ describe("title provider source discovery",()=>{
     expect(result.choices[0]).not.toHaveProperty("sourceId");
     expect(lookup).toHaveBeenCalledTimes(1);
   });
+});
+
+it("queries title providers without grants and returns metadata only, never playback descriptors",async()=>{
+  const hash="b".repeat(40);
+  const request=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(manifest)).mockResolvedValueOnce(Response.json({streams:[
+    {infoHash:hash,fileIdx:2,name:"untrusted "+hash,behaviorHints:{videoSize:1234}},
+    {url,description:"untrusted "+url},
+    {url:"http://127.0.0.1/a.mp4"},
+    {infoHash:hash,fileIdx:2},
+    {url:"https://blocked.test/a.mp4",behaviorHints:{proxyHeaders:{}}}
+  ]}));
+  const result=await discoverTitleAddonChoices([provider],identity,[],(p,i,g)=>lookupProviderDiscovery(p,i,g,request));
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(result.choices).toEqual([]);
+  expect(result.unverified).toMatchObject([{kind:"torrent",format:"torrent",videoSize:1234},{kind:"direct",format:"mp4"}]);
+  expect(JSON.stringify(result)).not.toContain(hash);
+  expect(JSON.stringify(result)).not.toContain(url);
+});
+it("uses the same response for authorized choices and remaining metadata-only candidates",async()=>{
+  const request=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(manifest)).mockResolvedValueOnce(Response.json({streams:[{url},{url:second}]}));
+  const result=await discoverTitleAddonChoices([provider],identity,[target],(p,i,g)=>lookupProviderDiscovery(p,i,g,request));
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(result.choices).toMatchObject([{sourceId:"source"}]);
+  expect(result.unverified).toHaveLength(1);
+  expect(JSON.stringify(result)).not.toContain(second);
 });

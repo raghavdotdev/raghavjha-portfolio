@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { fail, handler, isUuid, requireUser, requirePublishedEdition } from "@/lib/api";
 import { addonAuthorization } from "@/lib/addon-authorization-policy";
-import { activeRoomProviders, discoverAddonChoices, eligibleForDiscovery, recheckAddonChoice, type DiscoveryTarget } from "@/lib/addon-discovery";
+import { activeRoomProviders, discoverTitleAddonChoices, eligibleForDiscovery, recheckAddonChoice, type DiscoveryTarget } from "@/lib/addon-discovery";
 import { prepareAddonPlayback } from "@/lib/addon-playback";
 import { parseMediaIdentifier, parseEpisodeIdentifier, matchesIdentity, imdbIdentifier, type CatalogueIdentity } from "@/lib/media-identifiers";
 import { addonVideoId, type AddonIdentity } from "@/lib/stremio-protocol";
@@ -105,9 +105,9 @@ export const GET = handler(async (req: Request, ctx: Ctx) => {
   const settled = await Promise.allSettled(targets);
   const ready = settled.flatMap(r=>r.status==="fulfilled" && r.value ? [r.value] : []);
   try {
-    const expected = ready.length ? await providerIdentity(media) : null;
+    const expected = c.providers.length ? await providerIdentity(media) : null;
     const matching = ready.filter(t=>sameProviderIdentity(t,expected));
-    const result = await discoverAddonChoices(c.providers,matching);
+    const result = await discoverTitleAddonChoices(c.providers,expected,matching);
     return Response.json({...result, providerCount:c.providers.length,
       incomplete: settled.some(r=>r.status==="rejected") || ready.length !== matching.length || rows.length===24},{headers:noStore});
   } catch (error) { return errorReply(error); }
