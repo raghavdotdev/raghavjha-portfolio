@@ -8,6 +8,7 @@ import { matchesIdentity } from "@/lib/media-identifiers";
 import type { CatalogDetail, CatalogEpisode, WatchProvider } from "@/lib/types";
 import { backdrop, NoCatalogue, poster, sourceFor, useTmdb, WatchlistButton } from "./cards";
 import { useRoom } from "./room-provider";
+import { ProviderSources } from "./provider-sources";
 import { useBase, useFeatures } from "./shell";
 import { Button, Dialog } from "./ui";
 import { btn } from "./ui-classes";
@@ -45,6 +46,7 @@ export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
             <WatchlistButton item={d} />
             {d.trailer && <Button tone="quiet" onClick={() => setTrailer(true)}><Clapperboard size={18} />Trailer</Button>}
           </div>
+          {d.media_type === "movie" && <ProviderSources key={d.tmdb_id} tmdb={d.tmdb_id} />}
           <p className="mt-6 max-w-prose text-lg leading-relaxed">{d.overview || "No description yet."}</p>
           {d.media_type === "tv" && !!d.seasons?.length && <EpisodeBrowser key={d.tmdb_id} title={d} />}
           <dl className="mt-6 space-y-2 text-ash">{d.director && <div><dt className="inline">By </dt><dd className="inline text-cream">{d.director}</dd></div>}{d.cast.length > 0 && <div><dt className="inline">With </dt><dd className="inline text-cream">{d.cast.join(", ")}</dd></div>}</dl>
@@ -52,7 +54,7 @@ export function TitlePage({ type, id }: { type: "movie" | "tv"; id: string }) {
         <aside className="glass h-fit rounded-3xl p-6">
           {playable ? <><h2 className="text-xl">In your room</h2><p className="mt-1 text-ash">This one plays here, in sync.</p></> : <>
             <h2 className="text-xl">Catalogue only</h2>
-            <p className="mt-1 text-ash">Afterhours has no authorized copy, so it cannot play this here. If you own one and may share it, add it to your room.</p>
+            <p className="mt-1 text-ash">No ready copy is in your room yet. Find provider sources or add a copy you may share.</p>
             {d.media_type === "movie" && <Link href={`${base}/add?title=${encodeURIComponent(d.title)}&year=${d.year ?? ""}&tmdb=${d.tmdb_id}&type=movie&open=1`} className={btn("quiet", "mt-4")}>Find open copies</Link>}
             <Link href={`${base}/add?title=${encodeURIComponent(d.title)}&year=${d.year ?? ""}&tmdb=${d.tmdb_id}&type=${d.media_type}`} className={btn("quiet", "mt-4")}><Plus size={17} />Add our own copy</Link>
           </>}
@@ -100,6 +102,7 @@ function EpisodeBrowser({ title }: { title: CatalogDetail }) {
           {sources.filter(s => s.status === "ready" && matchesIdentity(s,{namespace:"tmdb",type:"episode",seriesId:title.tmdb_id,season,episode:e.number})).map(s => <Link key={s.id} href={`${base}/film/${s.id}`} className={btn("primary")}><Play size={16} />{s.title}</Link>)}
           <Link href={`${base}/add?type=tv&tmdb=${title.tmdb_id}&season=${season}&episode=${e.number}&title=${encodeURIComponent((title.title+" · S"+season+" E"+e.number+" · "+e.name).slice(0,200))}`} className={btn("quiet")}><Plus size={16} />Add authorized episode copy</Link>
         </div>
+        <ProviderSources key={`${title.tmdb_id}:${season}:${e.number}`} tmdb={title.tmdb_id} season={season} episode={e.number} />
       </div>}
     </div>)}
     {data?.episodes.length === 0 && <p>No episodes listed.</p>}
