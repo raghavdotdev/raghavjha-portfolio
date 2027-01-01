@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { fail, handler, requireUser } from "@/lib/api";
-import { parseApprovedAddons } from "@/lib/addon-config";
+import { addonAuthorization } from "@/lib/addon-authorization-policy";
 import { lookupApprovedStreams } from "@/lib/approved-addon-client";
-import { addonSourceApproval } from "@/lib/addon-source-approval";
 import { prepareAddonPlayback } from "@/lib/addon-playback";
 import { PlaybackIssue } from "@/lib/playback-issue";
 import type { SourceRow } from "@/lib/providers";
@@ -18,7 +17,7 @@ export const POST = handler(async (req: Request) => {
   const parsed=body.safeParse(await req.json().catch(()=>null));
   if (!parsed.success) return fail(400,"Choose a room, registered add-on and source.");
   const {room,addon,source,action}=parsed.data;
-  const config=parseApprovedAddons(process.env.APPROVED_STREMIO_ADDONS).find(a=>a.id===addon);
+  const config=await addonAuthorization.providerForId(addon);
   if (!config) return fail(404,"Add-on not found.");
   // Existing room_addons RLS requires administrator and room membership.
   const {data:registered,error:registrationError}=await db.from("room_addons").select("addon_id").eq("room_id",room).eq("addon_id",addon).maybeSingle();
@@ -28,7 +27,7 @@ export const POST = handler(async (req: Request) => {
   if (error) return fail(503,"Could not look up source.");
   if (!row || (row.room_id!==null && row.room_id!==room) || row.rights_confirmed!==true || row.status!=="ready") return fail(404,"Source not available in this room.");
   try {
-    const approved=await addonSourceApproval(row as SourceRow);
+    const approved=await addonAuthorization.source(row as SourceRow);
     if (!approved) return fail(400,"Choose an authorized direct-video movie/episode or reviewed torrent source with a catalogue identity.");
     const streams=await lookupApprovedStreams(config,approved.identity,approved.approval);
     if(action==="prepare"){

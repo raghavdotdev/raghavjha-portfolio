@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { fail, handler, isUuid, requireUser } from "@/lib/api";
-import { addonManifestLink, findApprovedAddon, parseApprovedAddons } from "@/lib/addon-config";
+import { addonManifestLink } from "@/lib/addon-config";
+import { addonAuthorization } from "@/lib/addon-authorization-policy";
 import { verifyApprovedAddon } from "@/lib/approved-addon-client";
 
-const configs = () => parseApprovedAddons(process.env.APPROVED_STREMIO_ADDONS);
 const noStore = { "Cache-Control": "private, no-store" };
 async function requireAdminRoom(room: string) {
   const { db } = await requireUser();
@@ -20,7 +20,7 @@ export const GET = handler(async (req: Request) => {
   const db = await requireAdminRoom(room);
   const { data, error } = await db.from("room_addons").select("addon_id").eq("room_id", room).order("created_at");
   if (error) return fail(503, "Add-on storage is not ready.");
-  const approved = configs();
+  const approved = await addonAuthorization.providers();
   return Response.json({ configured: approved.length, addons: (data ?? []).map(r => ({
     id: r.addon_id, name: approved.find(a => a.id === r.addon_id)?.name ?? r.addon_id,
     active: approved.some(a => a.id === r.addon_id),
@@ -36,7 +36,7 @@ export const POST = handler(async (req: Request) => {
   if (!body.success) return fail(400, "A valid room and link are required; saving also requires permission confirmation.");
   const db = await requireAdminRoom(body.data.room);
   if (!addonManifestLink(body.data.link)) return fail(400, "Enter a valid HTTPS or Stremio manifest link.");
-  const addon = findApprovedAddon(configs(), body.data.link);
+  const addon = await addonAuthorization.providerForLink(body.data.link);
   if (!addon) return fail(400, "This add-on has not been approved by the server operator.");
   // Importantly, only the trusted config record (never body.data.link) is fetched.
   try { await verifyApprovedAddon(addon); }
@@ -56,3 +56,4 @@ export const DELETE = handler(async (req: Request) => {
   if (error) return fail(503, "Could not remove the add-on.");
   return Response.json({ ok: true }, { headers: noStore });
 });
+

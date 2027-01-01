@@ -8,6 +8,8 @@ vi.mock("@/lib/api", () => ({
   isUuid: () => true,
   requireUser: mocked.requireUser,
 }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/addon-source-approval", () => ({ addonSourceApproval: vi.fn() }));
 vi.mock("@/lib/approved-addon-client", () => ({ verifyApprovedAddon: mocked.verify }));
 
 import { POST } from "@/app/api/admin/addons/route";
@@ -46,3 +48,4 @@ describe("add-on link check", () => {
     expect(mocked.upsert).toHaveBeenCalledTimes(1);
   });
 });
+

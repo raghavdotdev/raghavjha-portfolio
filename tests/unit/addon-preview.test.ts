@@ -1,5 +1,6 @@
 import { afterEach,beforeEach,expect,it,vi } from "vitest";
 const mocks=vi.hoisted(()=>({admin:vi.fn(),registered:vi.fn(),source:vi.fn(),approval:vi.fn(),lookup:vi.fn(),prepare:vi.fn()}));
+vi.mock("server-only",()=>({}));
 vi.mock("@/lib/api",()=>({
   fail:(status:number,error:string)=>Response.json({error},{status}),handler:(fn:unknown)=>fn,
   requireUser:async()=>({db:{rpc:mocks.admin,from:(table:string)=>({select:()=>({eq:()=>table==="room_addons"?{eq:()=>({maybeSingle:mocks.registered})}:{maybeSingle:mocks.source}})})}}),
